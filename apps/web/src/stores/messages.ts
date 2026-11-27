@@ -13,6 +13,7 @@ interface MessagesState {
   prependOlder: (conversationId: string, list: Message[], nextCursor: string | null) => void;
   upsertMessage: (conversationId: string, msg: Message) => void;
   removeMessage: (conversationId: string, messageId: string) => void;
+  clearConversation: (conversationId: string) => void;
   clear: () => void;
 }
 
@@ -82,6 +83,15 @@ export const useMessagesStore = create<MessagesState>((set) => ({
         byConversation: { ...s.byConversation, [conversationId]: next },
         byId: byIdNext,
       };
+    }),
+  clearConversation: (conversationId) =>
+    set((s) => {
+      const byIdNext = { ...s.byId };
+      for (const m of s.byConversation[conversationId] ?? []) delete byIdNext[m.id];
+      const { [conversationId]: _list, ...byConversation } = s.byConversation;
+      const { [conversationId]: _cursor, ...nextCursorByConversation } = s.nextCursorByConversation;
+      const { [conversationId]: _status, ...statusByConversation } = s.statusByConversation;
+      return { byConversation, nextCursorByConversation, statusByConversation, byId: byIdNext };
     }),
   clear: () =>
     set({

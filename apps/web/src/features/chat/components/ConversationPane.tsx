@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import type { Message } from "@chat/domain";
 import { api } from "@/lib/api";
@@ -24,6 +24,9 @@ export const ConversationPane = () => {
   const messages = useMessagesStore(selectMessages(conversation?.id));
   const upsertMessage = useMessagesStore((s) => s.upsertMessage);
   const removeMessage = useMessagesStore((s) => s.removeMessage);
+  const removeConvo = useConversationsStore((s) => s.remove);
+  const clearConversationMessages = useMessagesStore((s) => s.clearConversation);
+  const navigate = useNavigate();
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingDraft, setEditingDraft] = useState("");
@@ -53,7 +56,7 @@ export const ConversationPane = () => {
     if (activeId && hasUnread && visible) markConversationRead(activeId);
   }, [activeId, hasUnread, visible]);
 
-  const sendMutation = useMutation({
+  const sendMessageMutation = useMutation({
     mutationFn: (content: string) =>
       api.conversations.sendMessage(convoId as string, { content }),
     onSuccess: ({ message, conversation: updatedConvo }) => {
@@ -63,7 +66,7 @@ export const ConversationPane = () => {
     },
   });
 
-  const updateMutation = useMutation({
+  const updateMessageMutation = useMutation({
     mutationFn: ({ messageId, content }: { messageId: string; content: string }) =>
       api.conversations.updateMessage(convoId as string, messageId, { content }),
     onSuccess: (msg) => {
@@ -74,7 +77,7 @@ export const ConversationPane = () => {
     },
   });
 
-  const deleteMutation = useMutation({
+  const deleteMessageMutation = useMutation({
     mutationFn: (messageId: string) =>
       api.conversations.deleteMessage(convoId as string, messageId),
     onSuccess: (res) => {
@@ -82,6 +85,16 @@ export const ConversationPane = () => {
       if (res.wasLastMessage) {
         applyDeletedLastMessage(res.conversationId, res.newLastMessage);
       }
+    },
+  });
+
+  const deleteConversationMutation = useMutation({
+    mutationFn: (id: string) => api.conversations.delete(id),
+    onSuccess: (_res, id) => {
+      if (ephemeralId === id) setEphemeral(null);
+      removeConvo(id);
+      clearConversationMessages(id);
+      navigate("/", { replace: true });
     },
   });
 
@@ -97,7 +110,7 @@ export const ConversationPane = () => {
     );
   }
 
-  const handleSend = (text: string) => sendMutation.mutate(text);
+  const handleSend = (text: string) => sendMessageMutation.mutate(text);
 
   const handleEditMessage = (msg: Message) => {
     setEditingId(msg.id);
@@ -106,12 +119,12 @@ export const ConversationPane = () => {
 
   const handleDeleteMessage = (msg: Message) => {
     if (!convoId) return;
-    deleteMutation.mutate(msg.id);
+    deleteMessageMutation.mutate(msg.id);
   };
 
   const handleSubmitEdit = (text: string) => {
     if (!editingId) return;
-    updateMutation.mutate({ messageId: editingId, content: text });
+    updateMessageMutation.mutate({ messageId: editingId, content: text });
   };
 
   const handleCancelEdit = () => {
@@ -127,12 +140,14 @@ export const ConversationPane = () => {
       onSend={handleSend}
       onEditMessage={handleEditMessage}
       onDeleteMessage={handleDeleteMessage}
-      sendDisabled={sendMutation.isPending || updateMutation.isPending}
+      sendDisabled={sendMessageMutation.isPending || updateMessageMutation.isPending}
       editingId={editingId}
       editingDraft={editingDraft}
       onChangeEditing={setEditingDraft}
       onSubmitEdit={handleSubmitEdit}
       onCancelEdit={handleCancelEdit}
+      onDeleteConversation={() => deleteConversationMutation.mutate(conversation.id)}
+      deleteConversationPending={deleteConversationMutation.isPending}
     />
   );
 };

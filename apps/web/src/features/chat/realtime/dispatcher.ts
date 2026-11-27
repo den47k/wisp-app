@@ -12,6 +12,7 @@ import { isViewingConversation, markConversationRead } from "../utils/readState"
 
 interface DispatchContext {
   currentUserId: string;
+  onOpenConversationRemoved: () => void;
 }
 
 export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void => {
@@ -88,7 +89,13 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
     case "conversation.deleted": {
       const parsed = ConversationDeletedPayloadSchema.safeParse(data);
       if (!parsed.success) return logParseError(event, parsed.error);
-      useConversationsStore.getState().remove(parsed.data.id);
+      const { id } = parsed.data;
+      const convStore = useConversationsStore.getState();
+      const wasOpen = convStore.activeId === id || convStore.ephemeral?.id === id;
+      if (convStore.ephemeral?.id === id) convStore.setEphemeral(null);
+      convStore.remove(id);
+      useMessagesStore.getState().clearConversation(id);
+      if (wasOpen) ctx.onOpenConversationRemoved();
       return;
     }
 

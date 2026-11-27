@@ -70,7 +70,11 @@ export const ChatShell = () => {
     const rt = getRealtimeClient();
     rt.connect();
     const unsub = rt.subscribe(userChannel(user.id), {
-      onPublication: (data) => handleRealtimeEvent(data, { currentUserId: user.id }),
+      onPublication: (data) =>
+        handleRealtimeEvent(data, {
+          currentUserId: user.id,
+          onOpenConversationRemoved: () => navigate("/", { replace: true }),
+        }),
     });
     return () => {
       unsub();

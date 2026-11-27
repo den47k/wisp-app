@@ -20,6 +20,8 @@ interface ChatPaneProps {
   onChangeEditing?: (v: string) => void;
   onSubmitEdit?: (text: string) => void;
   onCancelEdit?: () => void;
+  onDeleteConversation?: () => void;
+  deleteConversationPending?: boolean;
 }
 
 export const ChatPane = ({
@@ -36,15 +38,19 @@ export const ChatPane = ({
   onChangeEditing,
   onSubmitEdit,
   onCancelEdit,
+  onDeleteConversation,
+  deleteConversationPending,
 }: ChatPaneProps) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Message | null>(null);
+  const [confirmDeleteConversation, setConfirmDeleteConversation] = useState(false);
   const isGroup = conversation.type === "group";
   const title = conversation.title ?? "Conversation";
   const editing = editingId != null;
 
   useEffect(() => {
     setPendingDelete(null);
+    setConfirmDeleteConversation(false);
   }, [conversation.id]);
 
   const confirmDelete = () => {
@@ -80,7 +86,12 @@ export const ChatPane = ({
         </div>
         <div className="wh-chat-hd-right">
           <IconButton icon="search" label="Search in chat" />
-          <IconButton icon="dots" label="More" />
+          <IconButton
+            icon="trash"
+            label="Delete conversation"
+            variant="danger"
+            onClick={() => setConfirmDeleteConversation(true)}
+          />
         </div>
       </header>
 
@@ -132,6 +143,17 @@ export const ChatPane = ({
         title="Delete this message?"
         description="It will be removed for everyone in this chat. This can't be undone."
         confirmLabel="Delete"
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteConversation}
+        onClose={() => setConfirmDeleteConversation(false)}
+        onConfirm={() => onDeleteConversation?.()}
+        title="Delete this conversation?"
+        description="It will be removed for both of you, including all messages and files. This can't be undone."
+        confirmLabel="Delete"
+        pending={deleteConversationPending}
+        pendingLabel="Deleting…"
       />
     </section>
   );

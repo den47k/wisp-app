@@ -60,4 +60,9 @@
     display: grid; place-items: center; transition: all .15s;
   }
   .wh-icon-btn:hover { background: var(--wh-surface-2); color: var(--wh-text); }
+  .wh-icon-btn--danger { color: oklch(0.62 0.18 25); }
+  .wh-icon-btn--danger:hover {
+    background: color-mix(in oklab, oklch(0.65 0.18 25) 10%, transparent);
+    color: oklch(0.55 0.19 25);
+  }
 }

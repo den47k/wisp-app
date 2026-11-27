@@ -6,10 +6,25 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   icon: IconName;
   size?: number;
   label: string;
+  variant?: "default" | "danger";
 }
 
-export const IconButton = ({ icon, size = 16, label, className, type = "button", ...rest }: IconButtonProps) => (
-  <button type={type} title={label} aria-label={label} className={cn("wh-icon-btn", className)} {...rest}>
+export const IconButton = ({
+  icon,
+  size = 16,
+  label,
+  variant = "default",
+  className,
+  type = "button",
+  ...rest
+}: IconButtonProps) => (
+  <button
+    type={type}
+    title={label}
+    aria-label={label}
+    className={cn("wh-icon-btn", variant === "danger" && "wh-icon-btn--danger", className)}
+    {...rest}
+  >
     <Icon name={icon} size={size} />
   </button>
 );
