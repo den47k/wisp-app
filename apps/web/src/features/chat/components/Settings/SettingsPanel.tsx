@@ -136,13 +136,6 @@ export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) 
                   </button>
                 </div>
               </div>
-              <div className="wh-settings-row">
-                <div>
-                  <div className="wh-settings-lbl">Reduce motion</div>
-                  <div className="wh-settings-desc">Minimize animations and gradients.</div>
-                </div>
-                <Toggle on={false} onChange={() => {}} />
-              </div>
             </div>
           )}
 
@@ -191,13 +184,6 @@ export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) 
                   <div className="wh-settings-desc">Anyone you've accepted.</div>
                 </div>
                 <span className="wh-settings-val">Contacts only</span>
-              </div>
-              <div className="wh-settings-row">
-                <div>
-                  <div className="wh-settings-lbl">End-to-end encryption</div>
-                  <div className="wh-settings-desc">Active on all conversations.</div>
-                </div>
-                <span className="wh-badge-ok">Active</span>
               </div>
             </div>
           )}

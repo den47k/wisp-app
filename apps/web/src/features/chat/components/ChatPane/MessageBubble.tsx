@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from "react";
-import { Avatar, Icon, cn, type PopoverAnchor } from "@chat/ui";
+import { Avatar, cn, type PopoverAnchor } from "@chat/ui";
 import type { Conversation, Message } from "@chat/domain";
 import { useAuthStore } from "@/stores/auth";
 import { formatTime } from "../../utils/time";
@@ -43,14 +43,18 @@ export const MessageBubble = ({
 
   const handleAction = (a: MessageAction) => {
     switch (a) {
+      case "copy":
+        if (m.content) void navigator.clipboard?.writeText(m.content);
+        break;
       case "edit":
         onEdit?.(m);
         break;
       case "delete":
         onDelete?.(m);
         break;
-      default:
-        console.log("[msg-action]", a, m.id);
+      case "reply":
+        console.log("Not implemented")
+        break;
     }
   };
 
@@ -83,6 +87,7 @@ export const MessageBubble = ({
           </div>
           <MessageActions
             isMe={isMe}
+            canCopy={!!m.content}
             anchor={anchor}
             onClose={() => setAnchor(null)}
             onAction={handleAction}
@@ -92,7 +97,6 @@ export const MessageBubble = ({
           <div className="wh-msg-meta">
             <span>{formatTime(m.createdAt)}</span>
             {edited && <span className="wh-msg-edited">· edited</span>}
-            {isMe && <Icon name="doubleCheck" size={12} />}
           </div>
         )}
       </div>

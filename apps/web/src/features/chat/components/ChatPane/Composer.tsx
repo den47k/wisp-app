@@ -78,7 +78,6 @@ export const Composer = ({
           onKeyDown={onKey}
           disabled={disabled}
         />
-        <IconButton icon="smile" label="Emoji" size={16} />
         {onCancel && (
           <button
             type="button"
@@ -100,9 +99,6 @@ export const Composer = ({
         >
           <Icon name="send" size={16} />
         </button>
-      </div>
-      <div className="wh-composer-hint">
-        <Icon name="lock" size={11} /> Messages are end-to-end encrypted
       </div>
     </div>
   );

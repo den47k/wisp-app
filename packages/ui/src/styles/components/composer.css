@@ -31,9 +31,4 @@
   }
   .wh-send.is-ready:hover { transform: translateY(-1px); }
   .wh-send:disabled { cursor: default; }
-  .wh-composer-hint {
-    display: flex; align-items: center; justify-content: center; gap: 4px;
-    font-size: 10.5px; color: var(--wh-text-dim);
-    margin-top: 6px;
-  }
 }
