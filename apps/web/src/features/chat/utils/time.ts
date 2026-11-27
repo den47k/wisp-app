@@ -20,3 +20,22 @@ export const formatTime = (iso: string): string => {
   const d = new Date(iso);
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
+
+const startOfDay = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+export const isSameDay = (a: string, b: string): boolean =>
+  startOfDay(new Date(a)) === startOfDay(new Date(b));
+
+export const formatDay = (iso: string): string => {
+  const then = new Date(iso);
+  const now = new Date();
+  const diffDays = Math.round((startOfDay(now) - startOfDay(then)) / 86_400_000);
+
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return then.toLocaleDateString([], { weekday: "long" });
+  if (then.getFullYear() === now.getFullYear()) {
+    return then.toLocaleDateString([], { month: "long", day: "numeric" });
+  }
+  return then.toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
+};

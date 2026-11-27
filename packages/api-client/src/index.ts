@@ -1,7 +1,11 @@
 export { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 export { ApiError, ApiValidationError, ApiResponseShapeError } from "./errors";
 export { authEndpoints } from "./endpoints/auth";
-export { conversationEndpoints } from "./endpoints/conversations";
+export {
+  conversationEndpoints,
+  type ConversationsPage,
+  type MessagesPage,
+} from "./endpoints/conversations";
 export { realtimeEndpoints } from "./endpoints/realtime";
 export { userEndpoints } from "./endpoints/users";
 

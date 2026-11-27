@@ -1,16 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar, ConfirmDialog, IconButton } from "@chat/ui";
 import type { Conversation, Message } from "@chat/domain";
 import { MessageBubble } from "./MessageBubble";
 import { TypingIndicator } from "./TypingIndicator";
 import { Composer } from "./Composer";
-import { ChatPaneSkeleton } from "./ChatPaneSkeleton";
+import { ChatPaneSkeleton, OlderMessagesSkeleton } from "./ChatPaneSkeleton";
+import { formatDay, isSameDay } from "../../utils/time";
+import { useAuthStore } from "@/stores/auth";
+
+const NEAR_BOTTOM_PX = 120;
 
 interface ChatPaneProps {
   conversation: Conversation;
   messages: Message[];
   typing?: boolean;
   isLoading?: boolean;
+  hasOlder?: boolean;
+  isLoadingOlder?: boolean;
+  onLoadOlder?: () => void;
   onSend: (text: string) => void;
   onEditMessage?: (msg: Message) => void;
   onDeleteMessage?: (msg: Message) => void;
@@ -29,6 +36,9 @@ export const ChatPane = ({
   messages,
   typing,
   isLoading,
+  hasOlder,
+  isLoadingOlder,
+  onLoadOlder,
   onSend,
   onEditMessage,
   onDeleteMessage,
@@ -42,11 +52,20 @@ export const ChatPane = ({
   deleteConversationPending,
 }: ChatPaneProps) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const topSentinelRef = useRef<HTMLDivElement | null>(null);
+  const distanceFromBottomRef = useRef(0);
+  const renderedRef = useRef<{ conversationId: string; lastId?: string } | null>(null);
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const onLoadOlderRef = useRef(onLoadOlder);
   const [pendingDelete, setPendingDelete] = useState<Message | null>(null);
   const [confirmDeleteConversation, setConfirmDeleteConversation] = useState(false);
   const isGroup = conversation.type === "group";
   const title = conversation.title ?? "Conversation";
   const editing = editingId != null;
+
+  useEffect(() => {
+    onLoadOlderRef.current = onLoadOlder;
+  });
 
   useEffect(() => {
     setPendingDelete(null);
@@ -59,10 +78,52 @@ export const ChatPane = ({
     setPendingDelete(null);
   };
 
-  useEffect(() => {
+  const handleScroll = () => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, typing, conversation.id]);
+    if (el) distanceFromBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight;
+  };
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const prev = renderedRef.current;
+    const last = messages[messages.length - 1];
+    renderedRef.current = { conversationId: conversation.id, lastId: last?.id };
+
+    const scrollToBottom = () => {
+      el.scrollTop = el.scrollHeight;
+      distanceFromBottomRef.current = 0;
+    };
+
+    if (!prev || prev.conversationId !== conversation.id) {
+      scrollToBottom();
+      return;
+    }
+
+    if (prev.lastId === last?.id) {
+      el.scrollTop = el.scrollHeight - el.clientHeight - distanceFromBottomRef.current;
+      return;
+    }
+
+    const nearBottom = distanceFromBottomRef.current < NEAR_BOTTOM_PX;
+    if (nearBottom || last?.sender?.id === currentUserId) scrollToBottom();
+  }, [messages, typing, conversation.id, currentUserId, isLoading, isLoadingOlder]);
+
+  useEffect(() => {
+    const root = scrollRef.current;
+    const sentinel = topSentinelRef.current;
+    if (!root || !sentinel || !hasOlder || isLoadingOlder) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) onLoadOlderRef.current?.();
+      },
+      { root, rootMargin: "200px 0px 0px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasOlder, isLoadingOlder, messages.length, isLoading]);
 
   const placeholder = editing
     ? "Edit message…"
@@ -98,21 +159,32 @@ export const ChatPane = ({
       {isLoading ? (
         <ChatPaneSkeleton />
       ) : (
-        <div className="wh-chat-scroll" ref={scrollRef}>
-          <div className="wh-day-sep">
-            <span>Today</span>
-          </div>
-          {messages.map((m, i) => (
-            <MessageBubble
-              key={m.id}
-              message={m}
-              prev={messages[i - 1]}
-              next={messages[i + 1]}
-              conversation={conversation}
-              onEdit={onEditMessage}
-              onDelete={setPendingDelete}
-            />
-          ))}
+        <div className="wh-chat-scroll" ref={scrollRef} onScroll={handleScroll}>
+          <div ref={topSentinelRef} aria-hidden="true" />
+          {isLoadingOlder && <OlderMessagesSkeleton />}
+          {messages.map((m, i) => {
+            const prev = messages[i - 1];
+            const next = messages[i + 1];
+            const startsDay = !prev || !isSameDay(prev.createdAt, m.createdAt);
+            const endsDay = !next || !isSameDay(m.createdAt, next.createdAt);
+            return (
+              <Fragment key={m.id}>
+                {startsDay && (
+                  <div className="wh-day-sep">
+                    <span>{formatDay(m.createdAt)}</span>
+                  </div>
+                )}
+                <MessageBubble
+                  message={m}
+                  prev={startsDay ? undefined : prev}
+                  next={endsDay ? undefined : next}
+                  conversation={conversation}
+                  onEdit={onEditMessage}
+                  onDelete={setPendingDelete}
+                />
+              </Fragment>
+            );
+          })}
           {typing && <TypingIndicator conversation={conversation} />}
         </div>
       )}

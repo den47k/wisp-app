@@ -42,3 +42,20 @@ export const ChatPaneSkeleton = () => (
     ))}
   </div>
 );
+
+export const OlderMessagesSkeleton = () => (
+  <>
+    {THREAD.slice(0, 3).map((r, i) => (
+      <div
+        key={i}
+        className={"wh-msg " + (r.side === "me" ? "wh-msg--me" : "wh-msg--them")}
+        aria-hidden="true"
+      >
+        {r.side === "them" && <div className="wh-msg-avatar" />}
+        <div className="wh-msg-col">
+          <Skeleton className="wh-skl--bubble" width={r.w} height={r.h} delay={i * 80} />
+        </div>
+      </div>
+    ))}
+  </>
+);

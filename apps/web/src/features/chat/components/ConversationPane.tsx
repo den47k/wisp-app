@@ -110,6 +110,12 @@ export const ConversationPane = () => {
     );
   }
 
+  const loadOlder = () => {
+    if (messagesQuery.hasNextPage && !messagesQuery.isFetchingNextPage) {
+      void messagesQuery.fetchNextPage();
+    }
+  };
+
   const handleSend = (text: string) => sendMessageMutation.mutate(text);
 
   const handleEditMessage = (msg: Message) => {
@@ -137,6 +143,9 @@ export const ConversationPane = () => {
       conversation={conversation}
       messages={messages}
       isLoading={isLoadingMessages}
+      hasOlder={messagesQuery.hasNextPage}
+      isLoadingOlder={messagesQuery.isFetchingNextPage}
+      onLoadOlder={loadOlder}
       onSend={handleSend}
       onEditMessage={handleEditMessage}
       onDeleteMessage={handleDeleteMessage}
