@@ -81,6 +81,12 @@ export const ChatShell = () => {
     };
   }, [user]);
 
+  const loadMoreConversations = () => {
+    if (conversationsQuery.hasNextPage && !conversationsQuery.isFetchingNextPage) {
+      void conversationsQuery.fetchNextPage();
+    }
+  };
+
   const goToConversation = (c: Conversation) => {
     const seg = c.userTag ?? c.id;
     navigate(`/${encodeURIComponent(seg)}`);
@@ -116,6 +122,9 @@ export const ChatShell = () => {
           onSelect={goToConversation}
           query=""
           isLoading={conversationsQuery.isPending}
+          hasMore={conversationsQuery.hasNextPage}
+          isLoadingMore={conversationsQuery.isFetchingNextPage}
+          onLoadMore={loadMoreConversations}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenCommand={() => setCmdOpen(true)}
         />

@@ -74,4 +74,12 @@ const Me = () => (
   </div>
 );
 
-export const SidebarSkeleton = { Search, ConvoList, Me };
+const MoreRows = () => (
+  <>
+    {RECENT.slice(0, 3).map((w, i) => (
+      <ConvoRow key={`m${i}`} widths={w} delay={i * 60} />
+    ))}
+  </>
+);
+
+export const SidebarSkeleton = { Search, ConvoList, MoreRows, Me };

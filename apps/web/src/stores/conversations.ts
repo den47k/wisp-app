@@ -14,6 +14,7 @@ interface ConversationsState {
   error: string | null;
   setStatus: (status: ConversationsStatus, error?: string | null) => void;
   setAll: (list: Conversation[], nextCursor: string | null) => void;
+  appendPage: (list: Conversation[], nextCursor: string | null) => void;
   upsert: (c: Conversation) => void;
   setEphemeral: (c: Conversation | null) => void;
   setActiveId: (id: string | null) => void;
@@ -34,12 +35,21 @@ const indexItems = (items: Conversation[]) => {
   return { byId, byTag };
 };
 
+const activityOf = (c: Conversation) => c.lastMessage?.createdAt ?? c.createdAt;
+
 const sortByUpdatedDesc = (items: Conversation[]) =>
   [...items].sort((a, b) => {
-    const ka = a.lastMessage?.createdAt ?? a.createdAt;
-    const kb = b.lastMessage?.createdAt ?? b.createdAt;
+    const ka = activityOf(a);
+    const kb = activityOf(b);
     return ka < kb ? 1 : ka > kb ? -1 : 0;
   });
+
+const isPastLoadedPages = (s: ConversationsState, c: Conversation) => {
+  if (s.nextCursor === null || s.activeId === c.id) return false;
+  const others = s.items.filter((it) => it.id !== c.id);
+  const oldest = others[others.length - 1];
+  return !!oldest && activityOf(c) < activityOf(oldest);
+};
 
 export const useConversationsStore = create<ConversationsState>((set) => ({
   items: [],
@@ -55,6 +65,12 @@ export const useConversationsStore = create<ConversationsState>((set) => ({
     const items = sortByUpdatedDesc(list);
     set({ items, nextCursor, status: "ready", error: null, ...indexItems(items) });
   },
+  appendPage: (list, nextCursor) =>
+    set((s) => {
+      const fresh = list.filter((c) => s.byId[c.id] === undefined);
+      const items = sortByUpdatedDesc([...s.items, ...fresh]);
+      return { items, nextCursor, ...indexItems(items) };
+    }),
   upsert: (c) =>
     set((s) => {
       const exists = s.byId[c.id] !== undefined;
@@ -75,7 +91,14 @@ export const useConversationsStore = create<ConversationsState>((set) => ({
       const existing = s.byId[conversationId];
       if (!existing) return s;
       const patched: Conversation = { ...existing, lastMessage: newLastMessage };
-      const items = s.items.map((it) => (it.id === conversationId ? patched : it));
+      if (newLastMessage === null) {
+        const items = s.items.filter((it) => it.id !== conversationId);
+        const ephemeral = s.activeId === conversationId ? patched : s.ephemeral;
+        return { items, ephemeral, ...indexItems(items) };
+      }
+      const items = isPastLoadedPages(s, patched)
+        ? s.items.filter((it) => it.id !== conversationId)
+        : sortByUpdatedDesc(s.items.map((it) => (it.id === conversationId ? patched : it)));
       return { items, ...indexItems(items) };
     }),
   patchLastMessage: (conversationId, msg) =>

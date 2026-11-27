@@ -8,6 +8,7 @@ import {
 } from "@chat/domain";
 import { useConversationsStore } from "@/stores/conversations";
 import { useMessagesStore } from "@/stores/messages";
+import { queryClient } from "@/app/query-client";
 import { isViewingConversation, markConversationRead } from "../utils/readState";
 
 interface DispatchContext {
@@ -47,6 +48,8 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
         };
         convStore.upsert(updated);
         if (fromOther && viewing) markConversationRead(convoId);
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       }
       return;
     }

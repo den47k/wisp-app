@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Avatar, Icon } from "@chat/ui";
 import type { Conversation } from "@chat/domain";
 import { useAuthStore } from "@/stores/auth";
@@ -12,6 +13,9 @@ interface SidebarProps {
   onOpenCommand: () => void;
   onOpenSettings: () => void;
   isLoading?: boolean;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 const matches = (c: Conversation, q: string) => {
@@ -30,10 +34,35 @@ export const Sidebar = ({
   onOpenCommand,
   onOpenSettings,
   isLoading,
+  hasMore,
+  isLoadingMore,
+  onLoadMore,
 }: SidebarProps) => {
   const user = useAuthStore((s) => s.user);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
+  const onLoadMoreRef = useRef(onLoadMore);
   const filtered = conversations.filter((c) => matches(c, query));
   const showEmpty = !isLoading && filtered.length === 0;
+
+  useEffect(() => {
+    onLoadMoreRef.current = onLoadMore;
+  });
+
+  useEffect(() => {
+    const root = scrollRef.current;
+    const sentinel = bottomSentinelRef.current;
+    if (!root || !sentinel || !hasMore || isLoadingMore) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) onLoadMoreRef.current?.();
+      },
+      { root, rootMargin: "0px 0px 200px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, isLoadingMore, conversations.length, isLoading, showEmpty]);
 
   return (
     <aside className="wh-sidebar">
@@ -65,7 +94,7 @@ export const Sidebar = ({
           </div>
         </div>
       ) : (
-        <div className="wh-sb-scroll">
+        <div className="wh-sb-scroll" ref={scrollRef}>
           <div className="wh-sb-section">Recent</div>
           {filtered.map((c) => (
             <ConversationListItem
@@ -75,6 +104,8 @@ export const Sidebar = ({
               onSelect={() => onSelect(c)}
             />
           ))}
+          {isLoadingMore && <SidebarSkeleton.MoreRows />}
+          <div ref={bottomSentinelRef} aria-hidden="true" />
         </div>
       )}
 
