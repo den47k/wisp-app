@@ -5,7 +5,8 @@ import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
 import { useConversationsStore, selectAll, selectByIdentifier } from "@/stores/conversations";
 import { api } from "@/lib/api";
-import { getRealtimeClient, resetRealtimeClient } from "@/lib/realtime";
+import { getRealtimeClient } from "@/lib/realtime";
+import { clearSession } from "@/lib/session";
 import { userChannel } from "@chat/domain";
 import type { Conversation, User } from "@chat/domain";
 import { ConfirmDialog } from "@chat/ui";
@@ -15,14 +16,10 @@ import { CommandPalette } from "./components/CommandPalette/CommandPalette";
 import { useCommandPalette } from "./components/CommandPalette/useCommandPalette";
 import { SettingsPanel } from "./components/Settings/SettingsPanel";
 import { useConversationsQuery } from "./hooks/useConversationsQuery";
-import { useMessagesStore } from "@/stores/messages";
 import { handleRealtimeEvent } from "./realtime/dispatcher";
 
 export const ChatShell = () => {
   const user = useAuthStore((s) => s.user);
-  const clearUser = useAuthStore((s) => s.clear);
-  const clearConversations = useConversationsStore((s) => s.clear);
-  const clearMessages = useMessagesStore((s) => s.clear);
   const setEphemeral = useConversationsStore((s) => s.setEphemeral);
   const byTag = useConversationsStore((s) => s.byTag);
   const byId = useConversationsStore((s) => s.byId);
@@ -41,13 +38,7 @@ export const ChatShell = () => {
 
   const logout = useMutation({
     mutationFn: () => api.auth.logout(),
-    onSettled: () => {
-      resetRealtimeClient();
-      queryClient.clear();
-      clearConversations();
-      clearMessages();
-      clearUser();
-    },
+    onSettled: clearSession,
   });
 
   const createPrivate = useMutation({
@@ -69,7 +60,15 @@ export const ChatShell = () => {
     if (!user) return;
     const rt = getRealtimeClient();
     rt.connect();
+    let subscribedBefore = false;
     const unsub = rt.subscribe(userChannel(user.id), {
+      subscribed: () => {
+        if (subscribedBefore) {
+          void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+          void queryClient.invalidateQueries({ queryKey: ["messages"] });
+        }
+        subscribedBefore = true;
+      },
       onPublication: (data) =>
         handleRealtimeEvent(data, {
           currentUserId: user.id,

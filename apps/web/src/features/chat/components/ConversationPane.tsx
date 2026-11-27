@@ -6,9 +6,11 @@ import { api } from "@/lib/api";
 import { useConversationsStore, selectByIdentifier } from "@/stores/conversations";
 import { useMessagesStore, selectMessages } from "@/stores/messages";
 import { useMessagesQuery } from "../hooks/useMessagesQuery";
+import { usePrivateConversationQuery } from "../hooks/usePrivateConversationQuery";
 import { useDocumentVisible } from "../hooks/useDocumentVisible";
 import { markConversationRead } from "../utils/readState";
 import { ChatPane } from "./ChatPane/ChatPane";
+import { ChatPaneSkeleton } from "./ChatPane/ChatPaneSkeleton";
 
 export const ConversationPane = () => {
   const { identifier } = useParams<{ identifier: string }>();
@@ -20,6 +22,7 @@ export const ConversationPane = () => {
   const applyDeletedLastMessage = useConversationsStore((s) => s.applyDeletedLastMessage);
   const patchLastMessage = useConversationsStore((s) => s.patchLastMessage);
   const setActiveId = useConversationsStore((s) => s.setActiveId);
+  const listSettled = useConversationsStore((s) => s.status === "ready" || s.status === "error");
 
   const messages = useMessagesStore(selectMessages(conversation?.id));
   const upsertMessage = useMessagesStore((s) => s.upsertMessage);
@@ -30,6 +33,10 @@ export const ConversationPane = () => {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingDraft, setEditingDraft] = useState("");
+
+  const lookupQuery = usePrivateConversationQuery(
+    !conversation && listSettled && identifier ? identifier : null,
+  );
 
   const convoId = conversation?.id ?? null;
   const isEphemeral = convoId != null && convoId === ephemeralId && !byId[convoId];
@@ -97,6 +104,14 @@ export const ConversationPane = () => {
       navigate("/", { replace: true });
     },
   });
+
+  if (!conversation && !lookupQuery.isError) {
+    return (
+      <section className="wh-chat">
+        <ChatPaneSkeleton />
+      </section>
+    );
+  }
 
   if (!conversation) {
     return (

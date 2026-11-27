@@ -48,7 +48,7 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
         };
         convStore.upsert(updated);
         if (fromOther && viewing) markConversationRead(convoId);
-      } else {
+      } else if (convStore.ephemeral?.id !== convoId) {
         void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       }
       return;
