@@ -8,6 +8,7 @@ interface ConversationsState {
   byId: Record<string, Conversation>;
   byTag: Record<string, string>;
   ephemeral: Conversation | null;
+  activeId: string | null;
   status: ConversationsStatus;
   nextCursor: string | null;
   error: string | null;
@@ -15,6 +16,7 @@ interface ConversationsState {
   setAll: (list: Conversation[], nextCursor: string | null) => void;
   upsert: (c: Conversation) => void;
   setEphemeral: (c: Conversation | null) => void;
+  setActiveId: (id: string | null) => void;
   remove: (id: string) => void;
   applyDeletedLastMessage: (conversationId: string, newLastMessage: Message | null) => void;
   patchLastMessage: (conversationId: string, msg: Message) => void;
@@ -44,6 +46,7 @@ export const useConversationsStore = create<ConversationsState>((set) => ({
   byId: {},
   byTag: {},
   ephemeral: null,
+  activeId: null,
   status: "idle",
   nextCursor: null,
   error: null,
@@ -61,6 +64,7 @@ export const useConversationsStore = create<ConversationsState>((set) => ({
       return { items, ...indexItems(items) };
     }),
   setEphemeral: (c) => set({ ephemeral: c }),
+  setActiveId: (id) => set({ activeId: id }),
   remove: (id) =>
     set((s) => {
       const items = s.items.filter((c) => c.id !== id);
@@ -97,6 +101,7 @@ export const useConversationsStore = create<ConversationsState>((set) => ({
       byId: {},
       byTag: {},
       ephemeral: null,
+      activeId: null,
       status: "idle",
       nextCursor: null,
       error: null,

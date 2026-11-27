@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import { useConversationsStore, selectByIdentifier } from "@/stores/conversations";
 import { useMessagesStore, selectMessages } from "@/stores/messages";
 import { useMessagesQuery } from "../hooks/useMessagesQuery";
+import { useDocumentVisible } from "../hooks/useDocumentVisible";
+import { markConversationRead } from "../utils/readState";
 import { ChatPane } from "./ChatPane/ChatPane";
 
 export const ConversationPane = () => {
@@ -17,6 +19,7 @@ export const ConversationPane = () => {
   const setEphemeral = useConversationsStore((s) => s.setEphemeral);
   const applyDeletedLastMessage = useConversationsStore((s) => s.applyDeletedLastMessage);
   const patchLastMessage = useConversationsStore((s) => s.patchLastMessage);
+  const setActiveId = useConversationsStore((s) => s.setActiveId);
 
   const messages = useMessagesStore(selectMessages(conversation?.id));
   const upsertMessage = useMessagesStore((s) => s.upsertMessage);
@@ -36,6 +39,19 @@ export const ConversationPane = () => {
     setEditingId(null);
     setEditingDraft("");
   }, [convoId]);
+
+  const activeId = convoId && !isEphemeral ? convoId : null;
+  const hasUnread = !!conversation?.hasUnread;
+  const visible = useDocumentVisible();
+
+  useEffect(() => {
+    setActiveId(activeId);
+    return () => setActiveId(null);
+  }, [activeId, setActiveId]);
+
+  useEffect(() => {
+    if (activeId && hasUnread && visible) markConversationRead(activeId);
+  }, [activeId, hasUnread, visible]);
 
   const sendMutation = useMutation({
     mutationFn: (content: string) =>

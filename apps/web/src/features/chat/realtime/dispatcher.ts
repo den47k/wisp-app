@@ -8,6 +8,7 @@ import {
 } from "@chat/domain";
 import { useConversationsStore } from "@/stores/conversations";
 import { useMessagesStore } from "@/stores/messages";
+import { isViewingConversation, markConversationRead } from "../utils/readState";
 
 interface DispatchContext {
   currentUserId: string;
@@ -35,14 +36,16 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
       const convStore = useConversationsStore.getState();
       const existing = convStore.byId[convoId];
       if (existing) {
-        const hasUnread = msg.sender?.id !== ctx.currentUserId;
+        const fromOther = msg.sender?.id !== ctx.currentUserId;
+        const viewing = isViewingConversation(convoId);
         const updated: Conversation = {
           ...existing,
           lastMessage: msg,
           updatedAt: msg.createdAt,
-          hasUnread: hasUnread || existing.hasUnread,
+          hasUnread: (fromOther && !viewing) || existing.hasUnread,
         };
         convStore.upsert(updated);
+        if (fromOther && viewing) markConversationRead(convoId);
       }
       return;
     }
@@ -69,7 +72,9 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
       if (wasLastMessage) {
         convStore.applyDeletedLastMessage(conversationId, newLastMessage);
       }
-      convStore.setHasUnread(conversationId, hasUnread);
+      if (!isViewingConversation(conversationId)) {
+        convStore.setHasUnread(conversationId, hasUnread);
+      }
       return;
     }
 
