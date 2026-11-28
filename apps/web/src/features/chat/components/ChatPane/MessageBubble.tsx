@@ -4,6 +4,7 @@ import type { Conversation, Message } from "@chat/domain";
 import { useAuthStore } from "@/stores/auth";
 import { formatTime } from "../../utils/time";
 import { MessageActions, type MessageAction } from "./MessageActions";
+import { MessageAttachment } from "./MessageAttachment";
 
 interface Props {
   message: Message;
@@ -88,9 +89,11 @@ export const MessageBubble = ({
               isMe && "wh-bubble--me",
               groupWithPrev && "wh-bubble--cont-top",
               groupWithNext && "wh-bubble--cont-bot",
+              m.attachment && "wh-bubble--attachment",
             )}
           >
-            <span className="wh-bubble-text">{m.content ?? ""}</span>
+            {m.attachment && <MessageAttachment attachment={m.attachment} />}
+            {m.content && <span className="wh-bubble-text">{m.content}</span>}
           </div>
           <MessageActions
             isMe={isMe}

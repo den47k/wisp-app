@@ -13,7 +13,7 @@ import {
   type SendMessageRequest,
   type StoreMessageResponse,
 } from "@chat/domain";
-import { request, type ApiClient } from "../client";
+import { request, requestMultipart, type ApiClient } from "../client";
 
 export interface ConversationsPage {
   items: Conversation[];
@@ -101,6 +101,29 @@ export const conversationEndpoints = (client: ApiClient) => ({
       `/conversations/${id}/messages`,
       StoreMessageResponseSchema,
       { method: "POST", data: body },
+    );
+    return res.data;
+  },
+
+  sendAttachment: async (
+    id: string,
+    file: File,
+    caption: string,
+    onProgress?: (fraction: number) => void,
+  ): Promise<StoreMessageResponse["data"]> => {
+    const form = new FormData();
+    form.append("attachment", file);
+    if (caption) form.append("content", caption);
+    const res = await requestMultipart(
+      client,
+      `/conversations/${id}/messages`,
+      StoreMessageResponseSchema,
+      form,
+      {
+        onUploadProgress: (e) => {
+          if (e.total) onProgress?.(e.loaded / e.total);
+        },
+      },
     );
     return res.data;
   },

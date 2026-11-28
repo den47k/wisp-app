@@ -11,4 +11,5 @@ export { Toggle } from "./primitives/Toggle";
 export { Badge } from "./primitives/Badge";
 export { Popover, type PopoverAnchor } from "./primitives/Popover";
 export { ConfirmDialog } from "./primitives/ConfirmDialog";
+export { Lightbox } from "./primitives/Lightbox";
 export { Skeleton } from "./primitives/Skeleton";

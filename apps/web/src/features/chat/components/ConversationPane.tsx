@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import type { Message } from "@chat/domain";
+import type { Message, StoreMessageResponse } from "@chat/domain";
 import { api } from "@/lib/api";
 import { useConversationsStore, selectByIdentifier } from "@/stores/conversations";
 import { useMessagesStore, selectMessages } from "@/stores/messages";
@@ -32,6 +32,7 @@ export const ConversationPane = () => {
   const navigate = useNavigate();
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [editingDraft, setEditingDraft] = useState("");
 
   const lookupQuery = usePrivateConversationQuery(
@@ -63,14 +64,24 @@ export const ConversationPane = () => {
     if (activeId && hasUnread && visible) markConversationRead(activeId);
   }, [activeId, hasUnread, visible]);
 
+  const applySent = ({ message, conversation: updatedConvo }: StoreMessageResponse["data"]) => {
+    upsertMessage(updatedConvo.id, message);
+    upsertConvo(updatedConvo);
+    if (ephemeralId === updatedConvo.id) setEphemeral(null);
+  };
+
   const sendMessageMutation = useMutation({
     mutationFn: (content: string) =>
       api.conversations.sendMessage(convoId as string, { content }),
-    onSuccess: ({ message, conversation: updatedConvo }) => {
-      upsertMessage(updatedConvo.id, message);
-      upsertConvo(updatedConvo);
-      if (ephemeralId === updatedConvo.id) setEphemeral(null);
-    },
+    onSuccess: applySent,
+  });
+
+  const sendAttachmentMutation = useMutation({
+    mutationFn: ({ file, caption }: { file: File; caption: string }) =>
+      api.conversations.sendAttachment(convoId as string, file, caption, setUploadProgress),
+    onMutate: () => setUploadProgress(0),
+    onSuccess: applySent,
+    onSettled: () => setUploadProgress(null),
   });
 
   const updateMessageMutation = useMutation({
@@ -131,7 +142,12 @@ export const ConversationPane = () => {
     }
   };
 
-  const handleSend = (text: string) => sendMessageMutation.mutate(text);
+  const handleSend = (text: string, file: File | null) => {
+    if (file) return sendAttachmentMutation.mutateAsync({ file, caption: text });
+    sendMessageMutation.mutate(text);
+  };
+
+  const editingMessage = editingId ? messages.find((m) => m.id === editingId) : undefined;
 
   const handleEditMessage = (msg: Message) => {
     setEditingId(msg.id);
@@ -164,7 +180,13 @@ export const ConversationPane = () => {
       onSend={handleSend}
       onEditMessage={handleEditMessage}
       onDeleteMessage={handleDeleteMessage}
-      sendDisabled={sendMessageMutation.isPending || updateMessageMutation.isPending}
+      sendDisabled={
+        sendMessageMutation.isPending ||
+        sendAttachmentMutation.isPending ||
+        updateMessageMutation.isPending
+      }
+      uploadProgress={uploadProgress}
+      editingHasAttachment={!!editingMessage?.attachment}
       editingId={editingId}
       editingDraft={editingDraft}
       onChangeEditing={setEditingDraft}

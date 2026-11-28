@@ -22,6 +22,7 @@
 @import "./styles/components/settings.css";
 @import "./styles/components/two-factor.css";
 @import "./styles/components/confirm.css";
+@import "./styles/components/lightbox.css";
 @import "./styles/components/toggle.css";
 @import "./styles/components/onboarding.css";
 @import "./styles/components/auth.css";

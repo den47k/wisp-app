@@ -1,10 +1,22 @@
 import { z } from "zod";
 import { UserSchema } from "./user";
 
+export const AttachmentTypeSchema = z.enum(["image", "video", "audio", "file"]);
+
 export const MessageAttachmentSchema = z.object({
   id: z.string().uuid(),
-  data: z.unknown().nullable(),
-  urls: z.record(z.string()).nullable(),
+  data: z.object({
+    original: z.string(),
+    thumbnail: z.string().nullish(),
+    type: AttachmentTypeSchema,
+    size: z.number(),
+    mime_type: z.string(),
+    original_name: z.string(),
+  }),
+  urls: z.object({
+    original: z.string(),
+    thumbnail: z.string().optional(),
+  }),
 });
 
 export const MessageSchema = z.object({
@@ -49,6 +61,7 @@ export const DeleteMessageResponseSchema = z.object({
 
 export type Message = z.infer<typeof MessageSchema>;
 export type MessageAttachment = z.infer<typeof MessageAttachmentSchema>;
+export type AttachmentType = z.infer<typeof AttachmentTypeSchema>;
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
 export type PaginatedMessages = z.infer<typeof PaginatedMessagesSchema>;
 export type UpdateMessageResponse = z.infer<typeof UpdateMessageResponseSchema>;

@@ -1,6 +1,7 @@
 import { Avatar, Badge, cn } from "@chat/ui";
 import type { Conversation } from "@chat/domain";
 import { formatRelative } from "../../utils/time";
+import { attachmentLabel } from "../../utils/files";
 
 interface Props {
   conversation: Conversation;
@@ -10,7 +11,10 @@ interface Props {
 
 export const ConversationListItem = ({ conversation: c, active, onSelect }: Props) => {
   const title = c.title ?? "Untitled";
-  const last = c.lastMessage?.content ?? "";
+  const attachment = c.lastMessage?.attachment;
+  const last =
+    c.lastMessage?.content ??
+    (attachment ? attachmentLabel(attachment.data.type, attachment.data.original_name) : "");
   const timeIso = c.lastMessage?.createdAt ?? c.updatedAt;
   const isGroup = c.type === "group";
 

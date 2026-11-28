@@ -1,0 +1,18 @@
+@layer components {
+  /* Lightbox */
+  .wh-lightbox {
+    position: fixed; inset: 0; z-index: 100;
+    background: oklch(0.12 0.02 260 / 0.85);
+    backdrop-filter: blur(6px);
+    display: grid; place-items: center;
+    animation: wh-fade-in .15s ease-out;
+    cursor: zoom-out;
+  }
+  .wh-lightbox-img {
+    max-width: calc(100vw - 96px); max-height: calc(100vh - 96px);
+    border-radius: 12px; box-shadow: var(--wh-shadow-lg);
+    cursor: default;
+  }
+  .wh-lightbox-close { position: absolute; top: 16px; right: 16px; color: white; }
+  .wh-lightbox-close:hover { background: rgba(255,255,255,.12); color: white; }
+}
