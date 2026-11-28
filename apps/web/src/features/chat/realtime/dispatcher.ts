@@ -10,10 +10,12 @@ import { useConversationsStore } from "@/stores/conversations";
 import { useMessagesStore } from "@/stores/messages";
 import { queryClient } from "@/app/query-client";
 import { isViewingConversation, markConversationRead } from "../utils/readState";
+import { notifyIncomingMessage } from "../utils/notify";
 
 interface DispatchContext {
   currentUserId: string;
   onOpenConversationRemoved: () => void;
+  onOpenConversation: (segment: string) => void;
 }
 
 export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void => {
@@ -37,9 +39,15 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
 
       const convStore = useConversationsStore.getState();
       const existing = convStore.byId[convoId];
+      const fromOther = msg.sender?.id !== ctx.currentUserId;
+      const viewing = isViewingConversation(convoId);
+
+      if (fromOther && !viewing) {
+        const segment = existing?.userTag ?? msg.sender.tag;
+        notifyIncomingMessage(msg, () => ctx.onOpenConversation(segment));
+      }
+
       if (existing) {
-        const fromOther = msg.sender?.id !== ctx.currentUserId;
-        const viewing = isViewingConversation(convoId);
         const updated: Conversation = {
           ...existing,
           lastMessage: msg,

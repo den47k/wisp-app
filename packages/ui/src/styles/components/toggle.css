@@ -29,4 +29,5 @@
   }
   .wh-mini-toggle--on { background: var(--wh-gradient); }
   .wh-mini-toggle--on span { transform: translateX(14px); }
+  .wh-mini-toggle:disabled { opacity: .5; cursor: not-allowed; }
 }

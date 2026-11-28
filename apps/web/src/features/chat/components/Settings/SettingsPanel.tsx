@@ -3,6 +3,7 @@ import { Icon, Toggle } from "@chat/ui";
 import { useThemeStore } from "@/stores/theme";
 import { SecurityTab } from "./SecurityTab";
 import { ProfileTab } from "./ProfileTab";
+import { NotificationsTab } from "./NotificationsTab";
 import { SessionsTab } from "./SessionsTab";
 
 type Tab = "profile" | "appearance" | "notifications" | "privacy" | "security" | "sessions";
@@ -100,34 +101,7 @@ export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) 
             </div>
           )}
 
-          {tab === "notifications" && (
-            <div>
-              <h3 className="wh-settings-h">Notifications</h3>
-              <div className="wh-settings-row">
-                <div>
-                  <div className="wh-settings-lbl">Sound</div>
-                  <div className="wh-settings-desc">Play a soft chime for new messages.</div>
-                </div>
-                <Toggle on={true} onChange={() => {}} />
-              </div>
-              <div className="wh-settings-row">
-                <div>
-                  <div className="wh-settings-lbl">Desktop alerts</div>
-                  <div className="wh-settings-desc">
-                    Show banners when the app is in the background.
-                  </div>
-                </div>
-                <Toggle on={true} onChange={() => {}} />
-              </div>
-              <div className="wh-settings-row">
-                <div>
-                  <div className="wh-settings-lbl">Quiet hours</div>
-                  <div className="wh-settings-desc">10:00 PM — 8:00 AM</div>
-                </div>
-                <Toggle on={false} onChange={() => {}} />
-              </div>
-            </div>
-          )}
+          {tab === "notifications" && <NotificationsTab />}
 
           {tab === "privacy" && (
             <div>

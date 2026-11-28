@@ -77,6 +77,7 @@ export const ChatShell = () => {
         handleRealtimeEvent(data, {
           currentUserId: userId,
           onOpenConversationRemoved: () => navigate("/", { replace: true }),
+          onOpenConversation: (segment) => navigate(`/${encodeURIComponent(segment)}`),
         }),
     });
     return () => {
