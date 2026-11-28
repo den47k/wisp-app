@@ -9,7 +9,7 @@ import {
 } from "@chat/domain";
 import { AVATAR_GRADIENTS, Button, Icon } from "@chat/ui";
 import { api } from "@/lib/api";
-import { deviceName } from "../../utils";
+import { deviceName } from "../../utils/deviceName";
 
 interface ProfileStepProps {
   token: string;

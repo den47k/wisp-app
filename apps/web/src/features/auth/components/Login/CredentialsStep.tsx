@@ -10,7 +10,7 @@ import {
 import { ApiError } from "@chat/api-client";
 import { Button, Icon } from "@chat/ui";
 import { api } from "@/lib/api";
-import { deviceName } from "../../utils";
+import { deviceName } from "../../utils/deviceName";
 import { PasswordField } from "../PasswordField";
 import { OAuthButtons } from "../OAuthButtons";
 

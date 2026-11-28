@@ -9,7 +9,7 @@ import {
 } from "@chat/domain";
 import { Button, Icon } from "@chat/ui";
 import { api } from "@/lib/api";
-import { deviceName } from "../../utils";
+import { deviceName } from "../../utils/deviceName";
 import { OtpInput } from "../OtpInput";
 
 interface TwoFactorStepProps {

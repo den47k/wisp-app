@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { oauthBegin, type Provider } from "../utils";
+import { oauthBegin, type Provider } from "../utils/oauth";
 
 interface OAuthButtonsProps {
   onError: (message: string) => void;

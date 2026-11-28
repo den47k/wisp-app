@@ -3,8 +3,9 @@ import { Icon, Toggle } from "@chat/ui";
 import { useThemeStore } from "@/stores/theme";
 import { SecurityTab } from "./SecurityTab";
 import { ProfileTab } from "./ProfileTab";
+import { SessionsTab } from "./SessionsTab";
 
-type Tab = "profile" | "appearance" | "notifications" | "privacy" | "security";
+type Tab = "profile" | "appearance" | "notifications" | "privacy" | "security" | "sessions";
 
 interface SettingsPanelProps {
   open: boolean;
@@ -18,6 +19,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "notifications", label: "Notifications", icon: <Icon name="bell" size={14} /> },
   { id: "privacy", label: "Privacy", icon: <Icon name="eye" size={14} /> },
   { id: "security", label: "Security", icon: <Icon name="lock" size={14} /> },
+  { id: "sessions", label: "Sessions", icon: <Icon name="key" size={14} /> },
 ];
 
 export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) => {
@@ -148,6 +150,8 @@ export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) 
           )}
 
           {tab === "security" && <SecurityTab />}
+
+          {tab === "sessions" && <SessionsTab />}
         </div>
       </div>
     </div>

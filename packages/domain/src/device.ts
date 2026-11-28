@@ -19,5 +19,14 @@ export const DeviceListResponseSchema = z.object({
   data: z.array(DeviceSchema),
 });
 
+export const DeviceResponseSchema = z.object({
+  data: DeviceSchema,
+});
+
+export const RenameDeviceRequestSchema = z.object({
+  device_name: z.string().trim().min(1, "Enter a name").max(128, "Up to 128 characters"),
+});
+
 export type Device = z.infer<typeof DeviceSchema>;
+export type RenameDeviceRequest = z.infer<typeof RenameDeviceRequestSchema>;
 export type DeviceListResponse = z.infer<typeof DeviceListResponseSchema>;

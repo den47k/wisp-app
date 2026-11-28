@@ -1,0 +1,202 @@
+import { useState, type KeyboardEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RenameDeviceRequestSchema, type Device } from "@chat/domain";
+import { ConfirmDialog, Icon, IconButton, LinkButton, Skeleton } from "@chat/ui";
+import { api } from "@/lib/api";
+import { clearSession } from "@/lib/session";
+import { formatRelative } from "../../utils/time";
+
+const DEVICES_KEY = ["devices"];
+
+const describe = (d: Device): string => {
+  const parts = [d.browser, d.platform].filter(Boolean);
+  const where = d.lastSeenIp ?? d.ipAddress;
+  if (where) parts.push(where);
+  if (d.isCurrent) parts.push("Active now");
+  else if (d.lastSeenAt) {
+    const ago = formatRelative(d.lastSeenAt);
+    parts.push(ago === "now" ? "Active now" : `Last active ${ago}`);
+  }
+  return parts.join(" · ");
+};
+
+export const SessionsTab = () => {
+  const queryClient = useQueryClient();
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [pendingRevoke, setPendingRevoke] = useState<Device | null>(null);
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
+
+  const devicesQuery = useQuery({
+    queryKey: DEVICES_KEY,
+    queryFn: () => api.devices.list(),
+    staleTime: 0,
+  });
+
+  const rename = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api.devices.rename(id, { device_name: name }),
+    onSuccess: (device) => {
+      queryClient.setQueryData<Device[]>(DEVICES_KEY, (list) =>
+        list?.map((d) => (d.id === device.id ? device : d)),
+      );
+      setRenamingId(null);
+    },
+    onError: (e) => setRenameError(e.message),
+  });
+
+  const revoke = useMutation({
+    mutationFn: (device: Device) => api.devices.revoke(device.id),
+    onSuccess: (_res, device) => {
+      setPendingRevoke(null);
+      if (device.isCurrent) {
+        clearSession();
+        return;
+      }
+      queryClient.setQueryData<Device[]>(DEVICES_KEY, (list) =>
+        list?.filter((d) => d.id !== device.id),
+      );
+    },
+  });
+
+  const logoutAll = useMutation({
+    mutationFn: () => api.auth.logoutAll(),
+    onSettled: clearSession,
+  });
+
+  const startRename = (d: Device) => {
+    setRenamingId(d.id);
+    setDraft(d.deviceName);
+    setRenameError(null);
+  };
+
+  const submitRename = () => {
+    if (!renamingId) return;
+    const parsed = RenameDeviceRequestSchema.safeParse({ device_name: draft });
+    if (!parsed.success) {
+      setRenameError(parsed.error.issues[0]?.message ?? "Invalid name");
+      return;
+    }
+    rename.mutate({ id: renamingId, name: parsed.data.device_name });
+  };
+
+  const onRenameKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitRename();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setRenamingId(null);
+    }
+  };
+
+  const devices = [...(devicesQuery.data ?? [])].sort(
+    (a, b) => Number(b.isCurrent) - Number(a.isCurrent),
+  );
+
+  return (
+    <div>
+      <div className="wh-settings-h-row">
+        <h3 className="wh-settings-h">Sessions</h3>
+      </div>
+      <p className="wh-tfa-lede">
+        Devices that are signed in to your account. Sign out of any you don't recognize.
+      </p>
+
+      {devicesQuery.isPending ? (
+        <div className="wh-settings-row" aria-busy="true">
+          <div>
+            <Skeleton width={140} height={11} />
+            <Skeleton width={220} height={9} delay={80} style={{ marginTop: 6 }} />
+          </div>
+        </div>
+      ) : (
+        devices.map((d) => (
+          <div key={d.id} className="wh-settings-row">
+            <div className="wh-session-main">
+              {renamingId === d.id ? (
+                <>
+                  <div className={"wh-input-wrap wh-input-wrap--sm" + (renameError ? " is-err" : "")}>
+                    <input
+                      value={draft}
+                      onChange={(e) => {
+                        setDraft(e.target.value);
+                        if (renameError) setRenameError(null);
+                      }}
+                      onKeyDown={onRenameKey}
+                      disabled={rename.isPending}
+                      autoFocus
+                    />
+                  </div>
+                  {renameError && <div className="wh-err">{renameError}</div>}
+                </>
+              ) : (
+                <div className="wh-settings-lbl wh-session-name">
+                  <span>{d.deviceName}</span>
+                  {d.isCurrent && <span className="wh-badge-ok">This device</span>}
+                </div>
+              )}
+              <div className="wh-settings-desc">{describe(d)}</div>
+            </div>
+            <div className="wh-session-actions">
+              {renamingId === d.id ? (
+                <>
+                  <IconButton icon="check" label="Save name" onClick={submitRename} />
+                  <IconButton icon="x" label="Cancel" onClick={() => setRenamingId(null)} />
+                </>
+              ) : (
+                <>
+                  <IconButton icon="edit" label="Rename" onClick={() => startRename(d)} />
+                  <LinkButton tone="danger" onClick={() => setPendingRevoke(d)}>
+                    Sign out
+                  </LinkButton>
+                </>
+              )}
+            </div>
+          </div>
+        ))
+      )}
+
+      <div className="wh-settings-row">
+        <div>
+          <div className="wh-settings-lbl wh-settings-lbl--danger">Sign out of all devices</div>
+          <div className="wh-settings-desc">Including this one. You'll need to sign in again.</div>
+        </div>
+        <LinkButton
+          tone="danger"
+          leading={<Icon name="logout" size={13} />}
+          onClick={() => setConfirmLogoutAll(true)}
+        >
+          Sign out all
+        </LinkButton>
+      </div>
+
+      <ConfirmDialog
+        open={pendingRevoke != null}
+        onClose={() => setPendingRevoke(null)}
+        onConfirm={() => pendingRevoke && revoke.mutate(pendingRevoke)}
+        title={pendingRevoke?.isCurrent ? "Sign out of this device?" : "Sign out this device?"}
+        description={
+          pendingRevoke?.isCurrent
+            ? "You'll need to sign in again here."
+            : `"${pendingRevoke?.deviceName ?? ""}" will be signed out and will need to sign in again.`
+        }
+        confirmLabel="Sign out"
+        pending={revoke.isPending}
+        pendingLabel="Signing out…"
+      />
+
+      <ConfirmDialog
+        open={confirmLogoutAll}
+        onClose={() => setConfirmLogoutAll(false)}
+        onConfirm={() => logoutAll.mutate()}
+        title="Sign out of all devices?"
+        description="Every device, including this one, will be signed out."
+        confirmLabel="Sign out all"
+        pending={logoutAll.isPending}
+        pendingLabel="Signing out…"
+      />
+    </div>
+  );
+};

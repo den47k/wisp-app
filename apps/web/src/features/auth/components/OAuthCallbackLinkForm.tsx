@@ -9,7 +9,8 @@ import {
 } from "@chat/domain";
 import { Button, Icon } from "@chat/ui";
 import { api } from "@/lib/api";
-import { deviceName, type Provider } from "../utils";
+import { deviceName } from "../utils/deviceName";
+import type { Provider } from "../utils/oauth";
 import { PasswordField } from "./PasswordField";
 
 interface OAuthCallbackLinkFormProps {

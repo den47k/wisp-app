@@ -56,11 +56,6 @@ export const SecurityTab = () => {
     <div className="wh-tfa">
       <div className="wh-settings-h-row">
         <h3 className="wh-settings-h">Two-factor authentication</h3>
-        {phase === "on" && (
-          <span className="wh-badge-ok">
-            <Icon name="shieldCheck" size={11} /> On
-          </span>
-        )}
       </div>
 
       {phase === "off" && (
