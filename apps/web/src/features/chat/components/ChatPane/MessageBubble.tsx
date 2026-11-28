@@ -69,7 +69,14 @@ export const MessageBubble = ({
     >
       {!isMe && (
         <div className="wh-msg-avatar">
-          {showAvatar && <Avatar size={28} name={senderName} seed={m.sender?.id ?? convo.id} />}
+          {showAvatar && (
+            <Avatar
+              size={28}
+              name={senderName}
+              src={m.sender?.avatar?.small}
+              seed={m.sender?.id ?? convo.id}
+            />
+          )}
         </div>
       )}
       <div className="wh-msg-col">

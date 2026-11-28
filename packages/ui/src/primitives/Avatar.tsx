@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { AVATAR_GRADIENTS, hashSeed, gradientCount } from "../tokens";
 import { cn } from "../cn";
 
 interface AvatarProps {
   name?: string;
+  src?: string | null;
   seed?: string | number;
   gradientIdx?: number;
   size?: number;
@@ -20,6 +22,7 @@ const initialsFor = (name: string | undefined): string => {
 
 export const Avatar = ({
   name,
+  src,
   seed,
   gradientIdx,
   size = 36,
@@ -29,6 +32,8 @@ export const Avatar = ({
 }: AvatarProps) => {
   const idx = gradientIdx ?? hashSeed(seed ?? name) % gradientCount;
   const [c1, c2] = AVATAR_GRADIENTS[idx % gradientCount]!;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = !!src && src !== failedSrc;
 
   return (
     <div className={cn("wh-avatar-box", className)} style={{ width: size, height: size }}>
@@ -41,7 +46,13 @@ export const Avatar = ({
           fontSize: size * 0.38,
         }}
       >
-        {group ? "◵" : initialsFor(name)}
+        {showImage ? (
+          <img className="wh-avatar-img" src={src} alt="" onError={() => setFailedSrc(src)} />
+        ) : group ? (
+          "◵"
+        ) : (
+          initialsFor(name)
+        )}
       </div>
       {online && <span className="wh-avatar-online" />}
     </div>

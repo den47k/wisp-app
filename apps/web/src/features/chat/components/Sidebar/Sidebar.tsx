@@ -113,7 +113,7 @@ export const Sidebar = ({
         <SidebarSkeleton.Me />
       ) : (
         <button type="button" className="wh-me" onClick={onOpenSettings}>
-          <Avatar name={user?.name ?? "You"} seed={user?.id} size={32} online />
+          <Avatar name={user?.name ?? "You"} src={user?.avatar?.small} seed={user?.id} size={32} online />
           <div className="wh-me-body">
             <div className="wh-me-name">{user?.name ?? "You"}</div>
             <div className="wh-me-status">@{user?.tag ?? "guest"}</div>

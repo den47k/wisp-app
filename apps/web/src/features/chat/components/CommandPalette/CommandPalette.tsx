@@ -176,6 +176,7 @@ export const CommandPalette = ({
                 <Avatar
                   size={22}
                   name={it.label}
+                  src={it.conversation.avatar?.small}
                   seed={it.conversation.id}
                   group={it.conversation.type === "group"}
                 />
@@ -199,7 +200,7 @@ export const CommandPalette = ({
                 onMouseEnter={() => setIdx(i)}
                 onClick={() => execute(it)}
               >
-                <Avatar size={22} name={it.label} seed={it.user.id} />
+                <Avatar size={22} name={it.label} src={it.user.avatar?.small} seed={it.user.id} />
                 <span className="wh-cmd-lbl">{it.label}</span>
                 <span className="wh-cmd-hint">{it.hint}</span>
               </div>

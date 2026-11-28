@@ -133,7 +133,13 @@ export const ChatPane = ({
     <section className="wh-chat">
       <header className="wh-chat-hd">
         <div className="wh-chat-hd-left">
-          <Avatar size={36} name={title} seed={conversation.id} group={isGroup} />
+          <Avatar
+            size={36}
+            name={title}
+            src={conversation.avatar?.small}
+            seed={conversation.id}
+            group={isGroup}
+          />
           <div>
             <div className="wh-chat-name">{title}</div>
             <div className="wh-chat-sub">

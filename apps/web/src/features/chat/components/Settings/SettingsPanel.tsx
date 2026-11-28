@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Avatar, Icon, Toggle } from "@chat/ui";
-import { AVATAR_GRADIENTS } from "@chat/ui";
+import { Icon, Toggle } from "@chat/ui";
 import { useThemeStore } from "@/stores/theme";
-import { useAuthStore } from "@/stores/auth";
 import { SecurityTab } from "./SecurityTab";
+import { ProfileTab } from "./ProfileTab";
 
 type Tab = "profile" | "appearance" | "notifications" | "privacy" | "security";
 
@@ -24,7 +23,6 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) => {
   const [tab, setTab] = useState<Tab>("profile");
   const { theme, setTheme } = useThemeStore();
-  const user = useAuthStore((s) => s.user);
 
   useEffect(() => {
     if (!open) return;
@@ -70,46 +68,7 @@ export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) 
         </aside>
 
         <div className="wh-settings-body">
-          {tab === "profile" && (
-            <div>
-              <h3 className="wh-settings-h">Profile</h3>
-              <div className="wh-settings-row wh-settings-row--avatar">
-                <Avatar gradientIdx={0} size={72} name={user?.name ?? "You"} />
-                <div className="wh-avatar-picker">
-                  {AVATAR_GRADIENTS.map((g, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      className={`wh-avatar-swatch${i === 0 ? " is-on" : ""}`}
-                      style={{ background: `linear-gradient(135deg, ${g[0]}, ${g[1]})` }}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="wh-fields">
-                <div className="wh-field">
-                  <label className="wh-label">Display name</label>
-                  <div className="wh-input-wrap">
-                    <Icon name="user" size={16} />
-                    <input defaultValue={user?.name ?? ""} />
-                  </div>
-                </div>
-                <div className="wh-field">
-                  <label className="wh-label">Username</label>
-                  <div className="wh-input-wrap">
-                    <span className="wh-input-prefix">@</span>
-                    <input defaultValue={user?.tag ?? ""} />
-                  </div>
-                </div>
-                <div className="wh-field">
-                  <label className="wh-label">Status</label>
-                  <div className="wh-input-wrap">
-                    <input placeholder="What are you up to?" />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {tab === "profile" && <ProfileTab />}
 
           {tab === "appearance" && (
             <div>

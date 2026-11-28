@@ -16,7 +16,7 @@ export const ConversationListItem = ({ conversation: c, active, onSelect }: Prop
 
   return (
     <button type="button" className={cn("wh-convo", active && "is-active")} onClick={onSelect}>
-      <Avatar size={38} name={title} seed={c.id} group={isGroup} />
+      <Avatar size={38} name={title} src={c.avatar?.small} seed={c.id} group={isGroup} />
       <div className="wh-convo-body">
         <div className="wh-convo-top">
           <span className="wh-convo-name">{title}</span>

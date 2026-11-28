@@ -53,6 +53,20 @@ export const parseResponse = <T>(endpoint: string, schema: ZodSchema<T>, data: u
   return result.data;
 };
 
+export const requestMultipart = <T>(
+  client: ApiClient,
+  endpoint: string,
+  schema: ZodSchema<T>,
+  data: FormData,
+  config: AxiosRequestConfig = {},
+): Promise<T> =>
+  request(client, endpoint, schema, {
+    method: "POST",
+    ...config,
+    data,
+    headers: { ...config.headers, "Content-Type": "multipart/form-data" },
+  });
+
 export const request = async <T>(
   client: ApiClient,
   endpoint: string,

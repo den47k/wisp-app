@@ -17,6 +17,8 @@
     background: var(--wh-surface-solid);
     box-shadow: 0 0 0 4px oklch(0.65 0.18 275 / 0.1);
   }
+  .wh-input-wrap.is-readonly { background: transparent; }
+  .wh-input-wrap.is-readonly input { color: var(--wh-text-soft); cursor: default; }
   .wh-input-wrap.is-err {
     border-color: oklch(0.65 0.22 25);
     box-shadow: 0 0 0 4px oklch(0.65 0.22 25 / 0.1);
