@@ -16,6 +16,7 @@ import { CommandPalette } from "./components/CommandPalette/CommandPalette";
 import { useCommandPalette } from "./components/CommandPalette/useCommandPalette";
 import { SettingsPanel } from "./components/Settings/SettingsPanel";
 import { useConversationsQuery } from "./hooks/useConversationsQuery";
+import { useCurrentUserQuery } from "./hooks/useCurrentUserQuery";
 import { handleRealtimeEvent } from "./realtime/dispatcher";
 
 export const ChatShell = () => {
@@ -31,6 +32,7 @@ export const ChatShell = () => {
   const conversations = useConversationsStore(selectAll);
   const active = useConversationsStore(selectByIdentifier(identifier));
   const conversationsQuery = useConversationsQuery();
+  useCurrentUserQuery();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -56,12 +58,14 @@ export const ChatShell = () => {
     },
   });
 
+  const userId = user?.id;
+
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     const rt = getRealtimeClient();
     rt.connect();
     let subscribedBefore = false;
-    const unsub = rt.subscribe(userChannel(user.id), {
+    const unsub = rt.subscribe(userChannel(userId), {
       subscribed: () => {
         if (subscribedBefore) {
           void queryClient.invalidateQueries({ queryKey: ["conversations"] });
@@ -71,14 +75,14 @@ export const ChatShell = () => {
       },
       onPublication: (data) =>
         handleRealtimeEvent(data, {
-          currentUserId: user.id,
+          currentUserId: userId,
           onOpenConversationRemoved: () => navigate("/", { replace: true }),
         }),
     });
     return () => {
       unsub();
     };
-  }, [user]);
+  }, [userId]);
 
   const loadMoreConversations = () => {
     if (conversationsQuery.hasNextPage && !conversationsQuery.isFetchingNextPage) {
