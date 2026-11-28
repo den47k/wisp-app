@@ -1,6 +1,6 @@
 import type { Message } from "@chat/domain";
 import { useNotificationsStore } from "@/stores/notifications";
-import { attachmentLabel } from "./files";
+import { attachmentLabel } from "./attachments";
 
 let audioContext: AudioContext | null = null;
 

@@ -94,10 +94,7 @@
     display: flex; flex-direction: column; align-items: center; gap: 14px;
     margin-bottom: 28px;
   }
-  .wh-avatar--onb { width: 80px; height: 80px; font-size: 28px; flex-shrink: 0; }
-  .wh-avatar-picker--onb {
-    display: flex; gap: 8px; flex-wrap: nowrap; flex: 0 0 auto;
-  }
+  .wh-onb-av-actions { display: flex; align-items: center; gap: 14px; }
   .wh-otp-grid {
     display: grid;
     grid-template-columns: repeat(6, 1fr);

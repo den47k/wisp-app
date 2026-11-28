@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { Icon, IconButton, cn } from "@chat/ui";
-import { MAX_ATTACHMENT_BYTES, formatBytes } from "../../utils/files";
+import { attachmentFileError, formatBytes } from "@/lib/files";
 
 interface ComposerProps {
   placeholder: string;
@@ -105,11 +105,9 @@ export const Composer = ({
     const picked = e.target.files?.[0];
     e.target.value = "";
     if (!picked) return;
-    if (picked.size > MAX_ATTACHMENT_BYTES) {
-      setFileError("Files can be up to 25 MB");
-      return;
-    }
-    setFileError(null);
+    const error = attachmentFileError(picked);
+    setFileError(error);
+    if (error) return;
     setFile(picked);
     ref.current?.focus();
   };

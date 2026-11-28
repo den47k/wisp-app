@@ -27,7 +27,6 @@ export const RegisterPage = () => {
     resumeState?.registration_token ?? null,
   );
   const [email, setEmail] = useState("");
-  const [avatarIdx, setAvatarIdx] = useState(0);
 
   return (
     <AuthShell
@@ -57,8 +56,6 @@ export const RegisterPage = () => {
       {step === 3 && registrationToken && (
         <ProfileStep
           token={registrationToken}
-          avatarIdx={avatarIdx}
-          setAvatarIdx={setAvatarIdx}
           onDone={(token, user) => {
             setSession(token, user);
             navigate("/", { replace: true });

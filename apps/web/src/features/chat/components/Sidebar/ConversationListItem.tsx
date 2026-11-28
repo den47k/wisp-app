@@ -1,7 +1,7 @@
 import { Avatar, Badge, cn } from "@chat/ui";
 import type { Conversation } from "@chat/domain";
 import { formatRelative } from "../../utils/time";
-import { attachmentLabel } from "../../utils/files";
+import { attachmentLabel } from "../../utils/attachments";
 
 interface Props {
   conversation: Conversation;

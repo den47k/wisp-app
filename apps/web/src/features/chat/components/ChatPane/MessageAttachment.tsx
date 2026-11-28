@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Icon, Lightbox } from "@chat/ui";
 import type { MessageAttachment as Attachment } from "@chat/domain";
-import { formatBytes } from "../../utils/files";
+import { formatBytes } from "@/lib/files";
 
 const VIDEO_MAX_WIDTH = 360;
 const VIDEO_MAX_HEIGHT = 300;

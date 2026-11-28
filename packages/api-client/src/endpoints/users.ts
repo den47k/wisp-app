@@ -25,10 +25,16 @@ export const userEndpoints = (client: ApiClient) => ({
       data: body,
     }),
 
-  uploadAvatar: (userId: string, file: File): Promise<UpdateAvatarResponse> => {
+  uploadAvatar: (userId: string, file: File, token?: string): Promise<UpdateAvatarResponse> => {
     const form = new FormData();
     form.append("avatar", file);
-    return requestMultipart(client, `/users/${userId}/avatar`, UpdateAvatarResponseSchema, form);
+    return requestMultipart(
+      client,
+      `/users/${userId}/avatar`,
+      UpdateAvatarResponseSchema,
+      form,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : {},
+    );
   },
 
   deleteAvatar: async (userId: string): Promise<void> => {

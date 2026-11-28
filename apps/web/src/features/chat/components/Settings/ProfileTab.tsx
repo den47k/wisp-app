@@ -6,8 +6,7 @@ import { UpdateProfileRequestSchema, type UpdateProfileRequest } from "@chat/dom
 import { Avatar, Button, Icon, LinkButton } from "@chat/ui";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
-
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+import { avatarFileError } from "@/lib/files";
 
 export const ProfileTab = () => {
   const user = useAuthStore((s) => s.user);
@@ -61,15 +60,9 @@ export const ProfileTab = () => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setAvatarError("Choose an image file");
-      return;
-    }
-    if (file.size > MAX_AVATAR_BYTES) {
-      setAvatarError("The image must be 5 MB or smaller");
-      return;
-    }
-    setAvatarError(null);
+    const error = avatarFileError(file);
+    setAvatarError(error);
+    if (error) return;
     uploadAvatar.mutate(file);
   };
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -7,33 +7,17 @@ import {
   type LoginSuccess,
   type RegisterProfileRequest,
 } from "@chat/domain";
-import { AVATAR_GRADIENTS, Button, Icon } from "@chat/ui";
+import { Avatar, Button, Icon, LinkButton } from "@chat/ui";
 import { api } from "@/lib/api";
+import { avatarFileError, firstFrameUrl } from "@/lib/files";
 import { deviceName } from "../../utils/deviceName";
 
 interface ProfileStepProps {
   token: string;
-  avatarIdx: number;
-  setAvatarIdx: (i: number) => void;
   onDone: (token: string, user: LoginSuccess["user"]) => void;
 }
 
-const initialsOf = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .map((s) => s[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase() || "·";
-
-export const ProfileStep = ({
-  token,
-  avatarIdx,
-  setAvatarIdx,
-  onDone,
-}: ProfileStepProps) => {
+export const ProfileStep = ({ token, onDone }: ProfileStepProps) => {
   const {
     register,
     handleSubmit,
@@ -49,9 +33,51 @@ export const ProfileStep = ({
   const name = watch("name") ?? "";
   const tag = watch("tag") ?? "";
   const [suggestionsTried, setSuggestionsTried] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!photo) {
+      setPhotoUrl(null);
+      return;
+    }
+    let url: string | null = null;
+    let cancelled = false;
+    void firstFrameUrl(photo)
+      .then((frame) => {
+        url = frame;
+        if (cancelled) URL.revokeObjectURL(frame);
+        else setPhotoUrl(frame);
+      })
+      .catch(() => setPhotoUrl(null));
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [photo]);
+
+  const onPickPhoto = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const error = avatarFileError(file);
+    setPhotoError(error);
+    if (!error) setPhoto(file);
+  };
 
   const submit = useMutation({
-    mutationFn: (data: RegisterProfileRequest) => api.auth.registerProfile(data, token),
+    mutationFn: async (data: RegisterProfileRequest) => {
+      const res = await api.auth.registerProfile(data, token);
+      if (!photo) return res;
+      try {
+        const { avatar } = await api.users.uploadAvatar(res.user.id, photo, res.token);
+        return { ...res, user: { ...res.user, avatar } };
+      } catch {
+        return res;
+      }
+    },
     onSuccess: (res) => onDone(res.token, res.user),
     onError: (e: Error) => setError("root", { message: e.message }),
   });
@@ -72,33 +98,29 @@ export const ProfileStep = ({
     }
   }, [name, tag, suggestionsTried, suggest]);
 
-  const initials = useMemo(() => initialsOf(name), [name]);
-  const gradient = AVATAR_GRADIENTS[avatarIdx] ?? AVATAR_GRADIENTS[0]!;
-
   return (
     <>
       <h2 className="wh-onb-h wh-onb-h--sm">Make it yours</h2>
       <p className="wh-onb-tag wh-onb-tag--sm">This is how friends will see you.</p>
 
       <div className="wh-onb-av-stack">
-        <div
-          className="wh-avatar wh-avatar--onb"
-          style={{ background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})` }}
-        >
-          {initials}
+        <Avatar size={80} name={name || "·"} src={photoUrl} gradientIdx={0} />
+        <div className="wh-onb-av-actions">
+          <LinkButton
+            leading={<Icon name="camera" size={13} />}
+            onClick={() => fileRef.current?.click()}
+            disabled={submit.isPending}
+          >
+            {photo ? "Change photo" : "Add photo"}
+          </LinkButton>
+          {photo && (
+            <LinkButton tone="danger" onClick={() => setPhoto(null)} disabled={submit.isPending}>
+              Remove
+            </LinkButton>
+          )}
         </div>
-        <div className="wh-avatar-picker wh-avatar-picker--onb">
-          {AVATAR_GRADIENTS.map((g, i) => (
-            <button
-              key={i}
-              type="button"
-              className={"wh-avatar-swatch" + (i === avatarIdx ? " is-on" : "")}
-              style={{ background: `linear-gradient(135deg, ${g[0]}, ${g[1]})` }}
-              onClick={() => setAvatarIdx(i)}
-              aria-label={`Avatar ${i + 1}`}
-            />
-          ))}
-        </div>
+        {photoError && <div className="wh-err">{photoError}</div>}
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickPhoto} />
       </div>
 
       <form
