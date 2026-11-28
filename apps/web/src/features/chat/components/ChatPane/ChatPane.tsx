@@ -8,7 +8,6 @@ import { ChatPaneSkeleton, OlderMessagesSkeleton } from "./ChatPaneSkeleton";
 import { formatDay, isSameDay } from "../../utils/time";
 import { useAuthStore } from "@/stores/auth";
 
-const NEAR_BOTTOM_PX = 120;
 
 interface ChatPaneProps {
   conversation: Conversation;
@@ -18,7 +17,9 @@ interface ChatPaneProps {
   hasOlder?: boolean;
   isLoadingOlder?: boolean;
   onLoadOlder?: () => void;
-  onSend: (text: string) => void;
+  onSend: (text: string, file: File | null) => void | Promise<unknown>;
+  uploadProgress?: number | null;
+  editingHasAttachment?: boolean;
   onEditMessage?: (msg: Message) => void;
   onDeleteMessage?: (msg: Message) => void;
   sendDisabled?: boolean;
@@ -40,6 +41,8 @@ export const ChatPane = ({
   isLoadingOlder,
   onLoadOlder,
   onSend,
+  uploadProgress,
+  editingHasAttachment,
   onEditMessage,
   onDeleteMessage,
   sendDisabled,
@@ -53,8 +56,7 @@ export const ChatPane = ({
 }: ChatPaneProps) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const topSentinelRef = useRef<HTMLDivElement | null>(null);
-  const distanceFromBottomRef = useRef(0);
-  const renderedRef = useRef<{ conversationId: string; lastId?: string } | null>(null);
+  const lastMessageIdRef = useRef<string | undefined>(undefined);
   const currentUserId = useAuthStore((s) => s.user?.id);
   const onLoadOlderRef = useRef(onLoadOlder);
   const [pendingDelete, setPendingDelete] = useState<Message | null>(null);
@@ -78,37 +80,18 @@ export const ChatPane = ({
     setPendingDelete(null);
   };
 
-  const handleScroll = () => {
-    const el = scrollRef.current;
-    if (el) distanceFromBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight;
-  };
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [conversation.id, isLoading]);
 
   useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-
-    const prev = renderedRef.current;
     const last = messages[messages.length - 1];
-    renderedRef.current = { conversationId: conversation.id, lastId: last?.id };
-
-    const scrollToBottom = () => {
-      el.scrollTop = el.scrollHeight;
-      distanceFromBottomRef.current = 0;
-    };
-
-    if (!prev || prev.conversationId !== conversation.id) {
-      scrollToBottom();
-      return;
+    const appended = lastMessageIdRef.current !== undefined && last?.id !== lastMessageIdRef.current;
+    lastMessageIdRef.current = last?.id;
+    if (appended && last?.sender?.id === currentUserId && scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
     }
-
-    if (prev.lastId === last?.id) {
-      el.scrollTop = el.scrollHeight - el.clientHeight - distanceFromBottomRef.current;
-      return;
-    }
-
-    const nearBottom = distanceFromBottomRef.current < NEAR_BOTTOM_PX;
-    if (nearBottom || last?.sender?.id === currentUserId) scrollToBottom();
-  }, [messages, typing, conversation.id, currentUserId, isLoading, isLoadingOlder]);
+  }, [messages, currentUserId]);
 
   useEffect(() => {
     const root = scrollRef.current;
@@ -165,33 +148,35 @@ export const ChatPane = ({
       {isLoading ? (
         <ChatPaneSkeleton />
       ) : (
-        <div className="wh-chat-scroll" ref={scrollRef} onScroll={handleScroll}>
-          <div ref={topSentinelRef} aria-hidden="true" />
-          {isLoadingOlder && <OlderMessagesSkeleton />}
-          {messages.map((m, i) => {
-            const prev = messages[i - 1];
-            const next = messages[i + 1];
-            const startsDay = !prev || !isSameDay(prev.createdAt, m.createdAt);
-            const endsDay = !next || !isSameDay(m.createdAt, next.createdAt);
-            return (
-              <Fragment key={m.id}>
-                {startsDay && (
-                  <div className="wh-day-sep">
-                    <span>{formatDay(m.createdAt)}</span>
-                  </div>
-                )}
-                <MessageBubble
-                  message={m}
-                  prev={startsDay ? undefined : prev}
-                  next={endsDay ? undefined : next}
-                  conversation={conversation}
-                  onEdit={onEditMessage}
-                  onDelete={setPendingDelete}
-                />
-              </Fragment>
-            );
-          })}
-          {typing && <TypingIndicator conversation={conversation} />}
+        <div className="wh-chat-scroll wh-chat-scroll--thread" ref={scrollRef}>
+          <div className="wh-chat-thread">
+            <div ref={topSentinelRef} aria-hidden="true" />
+            {isLoadingOlder && <OlderMessagesSkeleton />}
+            {messages.map((m, i) => {
+              const prev = messages[i - 1];
+              const next = messages[i + 1];
+              const startsDay = !prev || !isSameDay(prev.createdAt, m.createdAt);
+              const endsDay = !next || !isSameDay(m.createdAt, next.createdAt);
+              return (
+                <Fragment key={m.id}>
+                  {startsDay && (
+                    <div className="wh-day-sep">
+                      <span>{formatDay(m.createdAt)}</span>
+                    </div>
+                  )}
+                  <MessageBubble
+                    message={m}
+                    prev={startsDay ? undefined : prev}
+                    next={endsDay ? undefined : next}
+                    conversation={conversation}
+                    onEdit={onEditMessage}
+                    onDelete={setPendingDelete}
+                  />
+                </Fragment>
+              );
+            })}
+            {typing && <TypingIndicator conversation={conversation} />}
+          </div>
         </div>
       )}
 
@@ -201,6 +186,7 @@ export const ChatPane = ({
           value={editingDraft ?? ""}
           onChange={onChangeEditing}
           onSend={(t) => onSubmitEdit?.(t)}
+          allowEmpty={editingHasAttachment}
           onCancel={onCancelEdit}
           submitLabel="Save"
           disabled={sendDisabled}
@@ -210,6 +196,8 @@ export const ChatPane = ({
           placeholder={placeholder}
           onSend={onSend}
           disabled={sendDisabled}
+          allowAttachment
+          uploadProgress={uploadProgress}
           focusKey={conversation.id}
         />
       )}

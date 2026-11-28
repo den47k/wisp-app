@@ -28,6 +28,8 @@
     display: flex; flex-direction: column; gap: 2px;
     scrollbar-width: thin; scrollbar-color: var(--wh-line) transparent;
   }
+  .wh-chat-scroll--thread { flex-direction: column-reverse; }
+  .wh-chat-thread { display: flex; flex-direction: column; gap: 2px; }
   .wh-chat-scroll::-webkit-scrollbar { width: 8px; }
   .wh-chat-scroll::-webkit-scrollbar-thumb { background: var(--wh-line); border-radius: 4px; }
   .wh-day-sep {
