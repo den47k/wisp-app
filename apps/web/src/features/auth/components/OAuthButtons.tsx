@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { errorMessage } from "@/lib/errors";
 import { oauthBegin, type Provider } from "../utils/oauth";
 
 interface OAuthButtonsProps {
@@ -14,7 +15,7 @@ export const OAuthButtons = ({ onError }: OAuthButtonsProps) => {
       await oauthBegin(provider);
     } catch (e) {
       setBusy(null);
-      onError(e instanceof Error ? e.message : "OAuth failed");
+      onError(errorMessage(e, "OAuth failed"));
     }
   };
 

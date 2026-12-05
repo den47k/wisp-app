@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -8,10 +9,11 @@ import {
   type LoginSuccess,
 } from "@chat/domain";
 import { ApiError } from "@chat/api-client";
-import { Button, Icon } from "@chat/ui";
+import { Alert, Button, Icon, PasswordField } from "@chat/ui";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useRateLimit } from "@/hooks/useRateLimit";
 import { deviceName } from "../../utils/deviceName";
-import { PasswordField } from "../PasswordField";
 import { OAuthButtons } from "../OAuthButtons";
 
 interface CredentialsStepProps {
@@ -34,10 +36,16 @@ export const CredentialsStep = ({
     handleSubmit,
     formState: { errors },
     setError,
+    clearErrors,
   } = useForm<LoginRequest>({
     resolver: zodResolver(LoginRequestSchema),
     defaultValues: { device_name: deviceName() },
   });
+
+  const limit = useRateLimit();
+  const [providerError, setProviderError] = useState<string | null>(
+    oauthError ? "Sign-in with provider was cancelled or failed." : null,
+  );
 
   const mutation = useMutation({
     mutationFn: (data: LoginRequest) => api.auth.login(data),
@@ -49,6 +57,10 @@ export const CredentialsStep = ({
       }
     },
     onError: (e: unknown) => {
+      if (limit.capture(e)) {
+        clearErrors("root");
+        return;
+      }
       if (e instanceof ApiError && e.status === 403) {
         const data = e.data as { status?: string } | null;
         if (data?.status === "pending_email" || data?.status === "pending_profile") {
@@ -56,7 +68,7 @@ export const CredentialsStep = ({
           return;
         }
       }
-      const msg = e instanceof Error ? e.message : "Sign-in failed";
+      const msg = errorMessage(e, "Sign-in failed");
       setError("root", { message: msg });
     },
   });
@@ -67,17 +79,9 @@ export const CredentialsStep = ({
       <p className="wh-onb-tag wh-onb-tag--sm">Sign in to Wisp.</p>
 
       {flash && (
-        <div
-          className="wh-hint"
-          style={{ marginBottom: 12, color: "oklch(0.55 0.17 150)" }}
-        >
+        <Alert tone="success" className="wh-onb-alert-flash">
           {flash}
-        </div>
-      )}
-      {oauthError && (
-        <div className="wh-err" style={{ marginBottom: 12 }}>
-          Sign-in with provider was cancelled or failed.
-        </div>
+        </Alert>
       )}
 
       <form
@@ -113,13 +117,13 @@ export const CredentialsStep = ({
           </Link>
         </div>
 
-        {errors.root && (
-          <div className="wh-err" style={{ marginTop: 8 }}>
-            {errors.root.message}
-          </div>
+        {limit.message ? (
+          <Alert>{limit.message}</Alert>
+        ) : (
+          errors.root && <Alert>{errors.root.message}</Alert>
         )}
 
-        <Button type="submit" disabled={mutation.isPending} className="wh-onb-cta">
+        <Button type="submit" disabled={mutation.isPending || limit.active} className="wh-onb-cta">
           {mutation.isPending ? (
             "Signing in…"
           ) : (
@@ -132,7 +136,8 @@ export const CredentialsStep = ({
 
       <div className="wh-divider">or</div>
 
-      <OAuthButtons onError={(msg) => setError("root", { message: msg })} />
+      <OAuthButtons onError={setProviderError} />
+      {providerError && <Alert className="wh-onb-alert-oauth">{providerError}</Alert>}
 
       <p style={{ marginTop: 18, fontSize: 13, color: "var(--wh-text-dim)" }}>
         No account?{" "}

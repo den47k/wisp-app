@@ -1,10 +1,12 @@
 import { useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RenameDeviceRequestSchema, type Device } from "@chat/domain";
-import { ConfirmDialog, Icon, IconButton, LinkButton, Skeleton } from "@chat/ui";
+import { Alert, ConfirmDialog, Icon, IconButton, LinkButton, Skeleton } from "@chat/ui";
 import { api } from "@/lib/api";
 import { clearSession } from "@/lib/session";
+import { errorMessage, isValidationError, requestErrorMessage } from "@/lib/errors";
 import { formatRelative } from "../../utils/time";
+import { LoadError } from "../LoadError";
 
 const DEVICES_KEY = ["devices"];
 
@@ -43,11 +45,14 @@ export const SessionsTab = () => {
       );
       setRenamingId(null);
     },
-    onError: (e) => setRenameError(e.message),
+    onError: (e) => {
+      if (isValidationError(e)) setRenameError(errorMessage(e));
+    },
   });
 
   const revoke = useMutation({
     mutationFn: (device: Device) => api.devices.revoke(device.id),
+    meta: { inlineError: true },
     onSuccess: (_res, device) => {
       setPendingRevoke(null);
       if (device.isCurrent) {
@@ -62,10 +67,12 @@ export const SessionsTab = () => {
 
   const logoutAll = useMutation({
     mutationFn: () => api.auth.logoutAll(),
+    meta: { inlineError: true },
     onSettled: clearSession,
   });
 
   const startRename = (d: Device) => {
+    rename.reset();
     setRenamingId(d.id);
     setDraft(d.deviceName);
     setRenameError(null);
@@ -105,15 +112,29 @@ export const SessionsTab = () => {
       </p>
 
       {devicesQuery.isPending ? (
-        <div className="wh-settings-row" aria-busy="true">
-          <div>
-            <Skeleton width={140} height={11} />
-            <Skeleton width={220} height={9} delay={80} style={{ marginTop: 6 }} />
-          </div>
+        <div aria-busy="true">
+          {[0, 1].map((i) => (
+            <div key={i} className="wh-settings-row">
+              <div className="wh-session-main">
+                <Skeleton width={i ? 120 : 160} height={12} delay={i * 120} />
+                <Skeleton width={i ? 180 : 230} height={9} delay={i * 120 + 60} />
+              </div>
+              <div className="wh-session-actions">
+                <Skeleton width={28} height={28} radius={8} delay={i * 120 + 90} />
+                <Skeleton width={64} height={28} radius={8} delay={i * 120 + 120} />
+              </div>
+            </div>
+          ))}
         </div>
+      ) : devicesQuery.isError ? (
+        <LoadError
+          title="Couldn't load devices"
+          error={devicesQuery.error}
+          onRetry={() => void devicesQuery.refetch()}
+        />
       ) : (
         devices.map((d) => (
-          <div key={d.id} className="wh-settings-row">
+          <div key={d.id} className="wh-settings-row wh-session-row">
             <div className="wh-session-main">
               {renamingId === d.id ? (
                 <>
@@ -148,12 +169,21 @@ export const SessionsTab = () => {
               ) : (
                 <>
                   <IconButton icon="edit" label="Rename" onClick={() => startRename(d)} />
-                  <LinkButton tone="danger" onClick={() => setPendingRevoke(d)}>
+                  <LinkButton
+                    tone="danger"
+                    onClick={() => {
+                      revoke.reset();
+                      setPendingRevoke(d);
+                    }}
+                  >
                     Sign out
                   </LinkButton>
                 </>
               )}
             </div>
+            {renamingId === d.id && requestErrorMessage(rename.error) && (
+              <Alert className="wh-session-alert">{requestErrorMessage(rename.error)}</Alert>
+            )}
           </div>
         ))
       )}
@@ -176,6 +206,7 @@ export const SessionsTab = () => {
         open={pendingRevoke != null}
         onClose={() => setPendingRevoke(null)}
         onConfirm={() => pendingRevoke && revoke.mutate(pendingRevoke)}
+        error={revoke.isError ? errorMessage(revoke.error) : null}
         title={pendingRevoke?.isCurrent ? "Sign out of this device?" : "Sign out this device?"}
         description={
           pendingRevoke?.isCurrent

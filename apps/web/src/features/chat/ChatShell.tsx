@@ -3,6 +3,7 @@ import { Outlet, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
+import { useConnectionStore } from "@/stores/connection";
 import { useConversationsStore, selectAll, selectByIdentifier } from "@/stores/conversations";
 import { api } from "@/lib/api";
 import { getRealtimeClient } from "@/lib/realtime";
@@ -13,11 +14,12 @@ import { ConfirmDialog } from "@chat/ui";
 import { Aurora } from "./components/Aurora";
 import { Sidebar } from "./components/Sidebar/Sidebar";
 import { CommandPalette } from "./components/CommandPalette/CommandPalette";
-import { useCommandPalette } from "./components/CommandPalette/useCommandPalette";
+import { useCommandPalette } from "./hooks/useCommandPalette";
 import { SettingsPanel } from "./components/Settings/SettingsPanel";
 import { useConversationsQuery } from "./hooks/useConversationsQuery";
 import { useCurrentUserQuery } from "./hooks/useCurrentUserQuery";
 import { handleRealtimeEvent } from "./realtime/dispatcher";
+import { refetchFailedQueries } from "./utils/refetchFailed";
 
 export const ChatShell = () => {
   const user = useAuthStore((s) => s.user);
@@ -40,11 +42,13 @@ export const ChatShell = () => {
 
   const logout = useMutation({
     mutationFn: () => api.auth.logout(),
+    meta: { inlineError: true },
     onSettled: clearSession,
   });
 
   const createPrivate = useMutation({
     mutationFn: (userId: string) => api.conversations.createPrivate(userId, false),
+    meta: { errorTitle: "Couldn't start the chat" },
     onSuccess: (conversation) => {
       const existing = byId[conversation.id];
       if (existing) {
@@ -61,9 +65,37 @@ export const ChatShell = () => {
   const userId = user?.id;
 
   useEffect(() => {
+    const { setOnline } = useConnectionStore.getState();
+    const onOnline = () => {
+      setOnline(true);
+      void refetchFailedQueries();
+    };
+    const onOffline = () => setOnline(false);
+    const recheck = setInterval(() => {
+      if (!useConnectionStore.getState().online && navigator.onLine) onOnline();
+    }, 3000);
+    setOnline(navigator.onLine);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      clearInterval(recheck);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!userId) return;
     const rt = getRealtimeClient();
+    const { setRealtime, setOnline } = useConnectionStore.getState();
+    const offState = rt.onStateChange((state) => {
+      setRealtime(state);
+      if (state !== "connected") return;
+      setOnline(true);
+      void refetchFailedQueries();
+    });
     rt.connect();
+    setRealtime(rt.state());
     let subscribedBefore = false;
     const unsub = rt.subscribe(userChannel(userId), {
       subscribed: () => {
@@ -81,6 +113,7 @@ export const ChatShell = () => {
         }),
     });
     return () => {
+      offState();
       unsub();
     };
   }, [userId]);
@@ -129,6 +162,13 @@ export const ChatShell = () => {
           hasMore={conversationsQuery.hasNextPage}
           isLoadingMore={conversationsQuery.isFetchingNextPage}
           onLoadMore={loadMoreConversations}
+          loadError={
+            conversationsQuery.isError && !conversationsQuery.isFetchNextPageError
+              ? conversationsQuery.error
+              : null
+          }
+          loadMoreError={conversationsQuery.isFetchNextPageError}
+          onRetry={() => void conversationsQuery.refetch()}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenCommand={() => setCmdOpen(true)}
         />

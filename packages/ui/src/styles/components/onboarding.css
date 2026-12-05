@@ -87,6 +87,9 @@
   }
   .wh-onb-stage .wh-input-wrap input { font-size: 14.5px; }
   .wh-onb-stage .wh-err { text-align: left; padding: 0 4px; }
+  .wh-onb-stage .wh-alert { margin-top: 12px; }
+  .wh-onb-stage .wh-alert.wh-onb-alert-oauth { width: 100%; }
+  .wh-onb-stage .wh-alert.wh-onb-alert-flash { width: 100%; margin: 0 0 12px; }
   .wh-onb-seg { width: 100%; margin-bottom: 18px; }
   .wh-onb-stage .wh-field + .wh-field { margin-top: 10px; }
   .wh-onb-stage .wh-onb-cta { margin-top: 20px; }
@@ -120,9 +123,9 @@
     box-shadow: 0 0 0 4px oklch(0.65 0.18 275 / 0.1);
   }
   .wh-otp-grid.is-err .wh-otp-box {
-    border-color: oklch(0.65 0.22 25);
+    border-color: color-mix(in oklab, oklch(0.65 0.18 25) 55%, var(--wh-line));
   }
   .wh-otp-grid.is-err .wh-otp-box:focus {
-    box-shadow: 0 0 0 4px oklch(0.65 0.22 25 / 0.1);
+    box-shadow: 0 0 0 4px color-mix(in oklab, oklch(0.65 0.18 25) 10%, transparent);
   }
 }

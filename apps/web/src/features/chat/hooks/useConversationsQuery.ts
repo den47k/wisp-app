@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { ConversationsPage } from "@chat/api-client";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 import { useConversationsStore } from "@/stores/conversations";
 
 const appliedPageCounts = new WeakMap<ConversationsPage, number>();
@@ -25,7 +26,7 @@ export const useConversationsQuery = () => {
       return;
     }
     if (query.isError) {
-      setStatus("error", query.error instanceof Error ? query.error.message : "Unknown error");
+      setStatus("error", errorMessage(query.error));
       return;
     }
     const pages = query.data?.pages;

@@ -1,5 +1,5 @@
 export { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
-export { ApiError, ApiValidationError, ApiResponseShapeError } from "./errors";
+export { ApiError, ApiValidationError, ApiResponseShapeError, NetworkError } from "./errors";
 export { authEndpoints } from "./endpoints/auth";
 export {
   conversationEndpoints,

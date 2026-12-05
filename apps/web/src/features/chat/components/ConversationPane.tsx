@@ -1,16 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import type { Message, StoreMessageResponse } from "@chat/domain";
 import { api } from "@/lib/api";
+import { errorMessage, isNotFound, isRateLimited, rateLimitMessage } from "@/lib/errors";
+import { dismissToast, pushToast, toastError } from "@/stores/toasts";
 import { useConversationsStore, selectByIdentifier } from "@/stores/conversations";
 import { useMessagesStore, selectMessages } from "@/stores/messages";
 import { useMessagesQuery } from "../hooks/useMessagesQuery";
 import { usePrivateConversationQuery } from "../hooks/usePrivateConversationQuery";
 import { useDocumentVisible } from "../hooks/useDocumentVisible";
+import { useCooldown, type Cooldown } from "@/hooks/useCooldown";
 import { markConversationRead } from "../utils/readState";
 import { ChatPane } from "./ChatPane/ChatPane";
 import { ChatPaneSkeleton } from "./ChatPane/ChatPaneSkeleton";
+import { LoadError } from "./LoadError";
 
 export const ConversationPane = () => {
   const { identifier } = useParams<{ identifier: string }>();
@@ -34,6 +38,18 @@ export const ConversationPane = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [editingDraft, setEditingDraft] = useState("");
+  const [sendRetryKey, setSendRetryKey] = useState(0);
+  const sendToastRef = useRef<string | null>(null);
+
+  const clearSendToast = () => {
+    if (sendToastRef.current) dismissToast(sendToastRef.current);
+    sendToastRef.current = null;
+  };
+  const [sendLimit, setSendLimit] = useState<Cooldown | null>(null);
+  const sendCooldown = useCooldown(sendLimit, () => {
+    setSendLimit(null);
+    pushToast({ message: "You can send again", tone: "info", icon: "check" });
+  });
 
   const lookupQuery = usePrivateConversationQuery(
     !conversation && listSettled && identifier ? identifier : null,
@@ -49,6 +65,7 @@ export const ConversationPane = () => {
   useEffect(() => {
     setEditingId(null);
     setEditingDraft("");
+    clearSendToast();
   }, [convoId]);
 
   const activeId = convoId && !isEphemeral ? convoId : null;
@@ -70,23 +87,46 @@ export const ConversationPane = () => {
     if (ephemeralId === updatedConvo.id) setEphemeral(null);
   };
 
+  const handleSendError = (e: unknown) => {
+    if (isRateLimited(e) && e.retryAfter) {
+      clearSendToast();
+      setSendLimit({ until: Date.now() + e.retryAfter * 1000, total: e.retryAfter * 1000 });
+      return;
+    }
+    clearSendToast();
+    sendToastRef.current = toastError(
+      "Message didn't send",
+      isRateLimited(e) ? rateLimitMessage(null, "messages") : errorMessage(e),
+      { label: "Retry", onClick: () => setSendRetryKey((k) => k + 1) },
+    );
+  };
+
   const sendMessageMutation = useMutation({
     mutationFn: (content: string) =>
       api.conversations.sendMessage(convoId as string, { content }),
+    meta: { inlineError: true },
+    onMutate: clearSendToast,
     onSuccess: applySent,
+    onError: handleSendError,
   });
 
   const sendAttachmentMutation = useMutation({
     mutationFn: ({ file, caption }: { file: File; caption: string }) =>
       api.conversations.sendAttachment(convoId as string, file, caption, setUploadProgress),
-    onMutate: () => setUploadProgress(0),
+    meta: { inlineError: true },
+    onMutate: () => {
+      clearSendToast();
+      setUploadProgress(0);
+    },
     onSuccess: applySent,
+    onError: handleSendError,
     onSettled: () => setUploadProgress(null),
   });
 
   const updateMessageMutation = useMutation({
     mutationFn: ({ messageId, content }: { messageId: string; content: string }) =>
       api.conversations.updateMessage(convoId as string, messageId, { content }),
+    meta: { errorTitle: "Couldn't edit message" },
     onSuccess: (msg) => {
       upsertMessage(msg.conversationId, msg);
       patchLastMessage(msg.conversationId, msg);
@@ -98,6 +138,7 @@ export const ConversationPane = () => {
   const deleteMessageMutation = useMutation({
     mutationFn: (messageId: string) =>
       api.conversations.deleteMessage(convoId as string, messageId),
+    meta: { errorTitle: "Couldn't delete message" },
     onSuccess: (res) => {
       removeMessage(res.conversationId, res.deletedId);
       if (res.wasLastMessage) {
@@ -108,6 +149,7 @@ export const ConversationPane = () => {
 
   const deleteConversationMutation = useMutation({
     mutationFn: (id: string) => api.conversations.delete(id),
+    meta: { inlineError: true },
     onSuccess: (_res, id) => {
       if (ephemeralId === id) setEphemeral(null);
       removeConvo(id);
@@ -128,9 +170,17 @@ export const ConversationPane = () => {
     return (
       <section className="wh-chat">
         <div className="wh-chat-scroll">
-          <div className="wh-day-sep">
-            <span>Conversation not found</span>
-          </div>
+          {isNotFound(lookupQuery.error) ? (
+            <div className="wh-day-sep">
+              <span>Conversation not found</span>
+            </div>
+          ) : (
+            <LoadError
+              title="Couldn't open this chat"
+              error={lookupQuery.error}
+              onRetry={() => void lookupQuery.refetch()}
+            />
+          )}
         </div>
       </section>
     );
@@ -144,7 +194,7 @@ export const ConversationPane = () => {
 
   const handleSend = (text: string, file: File | null) => {
     if (file) return sendAttachmentMutation.mutateAsync({ file, caption: text });
-    sendMessageMutation.mutate(text);
+    return sendMessageMutation.mutateAsync(text);
   };
 
   const editingMessage = editingId ? messages.find((m) => m.id === editingId) : undefined;
@@ -194,6 +244,17 @@ export const ConversationPane = () => {
       onCancelEdit={handleCancelEdit}
       onDeleteConversation={() => deleteConversationMutation.mutate(conversation.id)}
       deleteConversationPending={deleteConversationMutation.isPending}
+      deleteConversationError={
+        deleteConversationMutation.isError ? errorMessage(deleteConversationMutation.error) : null
+      }
+      onCloseDeleteConversation={deleteConversationMutation.reset}
+      loadError={
+        messagesQuery.isError && !messagesQuery.isFetchNextPageError ? messagesQuery.error : null
+      }
+      olderError={messagesQuery.isFetchNextPageError}
+      onRetryLoad={() => void messagesQuery.refetch()}
+      sendRetryKey={sendRetryKey}
+      sendCooldown={sendCooldown}
     />
   );
 };

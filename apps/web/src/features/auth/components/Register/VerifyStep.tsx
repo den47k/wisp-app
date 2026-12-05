@@ -6,9 +6,10 @@ import {
   RegisterVerifyEmailRequestSchema,
   type RegisterVerifyEmailRequest,
 } from "@chat/domain";
-import { Button, Icon } from "@chat/ui";
+import { Alert, Button, Icon, OtpInput } from "@chat/ui";
 import { api } from "@/lib/api";
-import { OtpInput } from "../OtpInput";
+import { errorMessage, isValidationError } from "@/lib/errors";
+import { useRateLimit } from "@/hooks/useRateLimit";
 
 interface VerifyStepProps {
   email: string;
@@ -25,21 +26,36 @@ export const VerifyStep = ({ email, token, onBack, onDone }: VerifyStepProps) =>
     handleSubmit,
     formState: { errors },
     setError,
+    clearErrors,
   } = useForm<RegisterVerifyEmailRequest>({
     resolver: zodResolver(RegisterVerifyEmailRequestSchema),
     defaultValues: { otp: "" },
   });
 
+  const limit = useRateLimit();
+
   const verify = useMutation({
     mutationFn: (data: RegisterVerifyEmailRequest) => api.auth.registerVerifyEmail(data, token),
     onSuccess: () => onDone(),
-    onError: (e: Error) => setError("otp", { message: e.message }),
+    onError: (e: Error) => {
+      if (limit.capture(e)) {
+        clearErrors("root");
+        return;
+      }
+      setError(isValidationError(e) ? "otp" : "root", { message: errorMessage(e) });
+    },
   });
 
   const resend = useMutation({
     mutationFn: () => api.auth.registerResendOtp(token),
     onSuccess: () => setResentAt(Date.now()),
-    onError: (e: Error) => setError("root", { message: e.message }),
+    onError: (e: Error) => {
+      if (limit.capture(e)) {
+        clearErrors("root");
+        return;
+      }
+      setError("root", { message: errorMessage(e) });
+    },
   });
 
   return (
@@ -81,13 +97,13 @@ export const VerifyStep = ({ email, token, onBack, onDone }: VerifyStepProps) =>
           {errors.otp && <div className="wh-err">{errors.otp.message}</div>}
         </div>
 
-        {errors.root && (
-          <div className="wh-err" style={{ marginTop: 8 }}>
-            {errors.root.message}
-          </div>
+        {limit.message ? (
+          <Alert>{limit.message}</Alert>
+        ) : (
+          errors.root && <Alert>{errors.root.message}</Alert>
         )}
 
-        <Button type="submit" disabled={verify.isPending} className="wh-onb-cta">
+        <Button type="submit" disabled={verify.isPending || limit.active} className="wh-onb-cta">
           {verify.isPending ? (
             "Verifying…"
           ) : (
@@ -102,7 +118,7 @@ export const VerifyStep = ({ email, token, onBack, onDone }: VerifyStepProps) =>
         type="button"
         className="wh-back-link"
         onClick={() => resend.mutate()}
-        disabled={resend.isPending}
+        disabled={resend.isPending || limit.active}
       >
         {resend.isPending
           ? "Sending…"

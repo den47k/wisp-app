@@ -42,7 +42,10 @@ export type IconName =
   | "forward"
   | "edit"
   | "trash"
-  | "flag";
+  | "flag"
+  | "wifiOff"
+  | "alert"
+  | "clock";
 
 export const ICON_PATHS: Record<IconName, ReactNode> = {
   search: <path d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm10 2-4.35-4.35" />,
@@ -205,6 +208,29 @@ export const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <path d="M4 22V4" />
       <path d="M4 4h13l-2.5 4L17 12H4" />
+    </>
+  ),
+  wifiOff: (
+    <>
+      <path d="m2 2 20 20" />
+      <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+      <path d="M2 8.82a15 15 0 0 1 4.17-2.65" />
+      <path d="M10.66 5a15 15 0 0 1 11.34 3.76" />
+      <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" />
+      <path d="M5 12.86a10 10 0 0 1 5.24-2.62" />
+      <path d="M12 20h.01" />
+    </>
+  ),
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v4M12 16h.01" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
     </>
   ),
 };

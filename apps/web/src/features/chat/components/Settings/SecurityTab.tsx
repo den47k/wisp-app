@@ -7,11 +7,11 @@ import {
   type TwoFactorDisableRequest,
   type TwoFactorEnableResponse,
 } from "@chat/domain";
-import { Button, Icon, LinkButton } from "@chat/ui";
+import { Alert, Button, Icon, LinkButton, OtpInput, PasswordField } from "@chat/ui";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
-import { OtpInput } from "@/features/auth/components/OtpInput";
-import { PasswordField } from "@/features/auth/components/PasswordField";
+import { errorMessage, isValidationError, requestErrorMessage } from "@/lib/errors";
+import { useRateLimit } from "@/hooks/useRateLimit";
 import { QrImage } from "./QrImage";
 
 type Phase = "off" | "setup" | "recovery" | "on";
@@ -34,6 +34,7 @@ export const SecurityTab = () => {
 
   const enable = useMutation({
     mutationFn: () => api.auth.twoFactorEnable(),
+    meta: { inlineError: true },
     onSuccess: (res) => {
       setEnrollment(res);
       setPhase("setup");
@@ -81,9 +82,9 @@ export const SecurityTab = () => {
             </span>
           </button>
           {enable.error && (
-            <div className="wh-err wh-tfa-err">
-              {enable.error instanceof Error ? enable.error.message : "Could not start setup."}
-            </div>
+            <Alert className="wh-tfa-alert">
+              {errorMessage(enable.error, "Could not start setup.")}
+            </Alert>
           )}
         </>
       )}
@@ -188,8 +189,11 @@ const SetupPhase = ({
   const confirm = useMutation({
     mutationFn: (otp: string) => api.auth.twoFactorConfirm({ otp }),
     onSuccess: (res) => onConfirmed(res.recovery_codes),
-    onError: (e: Error) => setErr(e.message),
+    onError: (e: Error) => {
+      if (isValidationError(e)) setErr(errorMessage(e));
+    },
   });
+  const confirmRequestError = requestErrorMessage(confirm.error);
 
   const submit = () => {
     if (code.length < 6) {
@@ -240,6 +244,8 @@ const SetupPhase = ({
         />
         {err && <div className="wh-err wh-tfa-err">{err}</div>}
       </div>
+
+      {confirmRequestError && <Alert className="wh-tfa-alert">{confirmRequestError}</Alert>}
 
       <div className="wh-tfa-actions">
         <Button variant="ghost" size="auto" onClick={onCancel}>
@@ -431,6 +437,7 @@ const PasswordConfirm = ({
     resolver: zodResolver(TwoFactorDisableRequestSchema),
     defaultValues: { password: "" },
   });
+  const limit = useRateLimit(() => mutation.reset());
 
   const mutation = useMutation<
     { message: string } | { recovery_codes: string[] },
@@ -443,8 +450,12 @@ const PasswordConfirm = ({
       if (isDisable) onDisabled();
       else onRegenerated((res as { recovery_codes: string[] }).recovery_codes);
     },
-    onError: (e) => setError("password", { message: e.message }),
+    onError: (e) => {
+      if (limit.capture(e)) return;
+      if (isValidationError(e)) setError("password", { message: errorMessage(e) });
+    },
   });
+  const requestError = limit.active ? limit.message : requestErrorMessage(mutation.error);
 
   return (
     <form className="wh-tfa-confirm" onSubmit={handleSubmit((d) => mutation.mutate(d))} noValidate>
@@ -463,6 +474,7 @@ const PasswordConfirm = ({
         autoComplete="current-password"
         autoFocus
       />
+      {requestError && <Alert className="wh-tfa-alert">{requestError}</Alert>}
       <div className="wh-tfa-actions">
         <Button variant="ghost" size="auto" onClick={onCancel}>
           Cancel
@@ -471,7 +483,7 @@ const PasswordConfirm = ({
           type="submit"
           variant={isDisable ? "danger" : "primary"}
           size="auto"
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || limit.active}
         >
           {mutation.isPending ? "Working…" : isDisable ? "Turn off" : "Generate new codes"}
         </Button>

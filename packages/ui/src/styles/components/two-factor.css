@@ -281,6 +281,7 @@
   .wh-tfa-err {
     margin-top: 4px;
   }
+  .wh-tfa-alert { margin-top: 12px; }
 
   .wh-tfa-actions {
     display: flex;

@@ -40,3 +40,23 @@
     content: ''; flex: 1; height: 1px; background: var(--wh-line-soft);
   }
 }
+
+@layer components {
+  .wh-load-err { display: flex; justify-content: center; margin: 8px 0 12px; }
+  .wh-load-err-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 30px; padding: 0 12px;
+    border: 1px solid var(--wh-line); border-radius: 999px;
+    background: var(--wh-surface-2);
+    color: var(--wh-text-soft); font-size: 12px;
+  }
+  .wh-load-err-pill--action { padding-right: 4px; }
+  .wh-load-err-pill > svg { color: var(--wh-text-dim); flex: none; }
+  .wh-load-err-retry {
+    height: 22px; padding: 0 10px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--wh-text);
+    font: inherit; font-weight: 500; cursor: pointer; transition: background .15s;
+  }
+  .wh-load-err-retry:hover { background: var(--wh-surface-solid); }
+  .wh-chat-scroll .wh-sb-empty-state { margin: auto 0; }
+}

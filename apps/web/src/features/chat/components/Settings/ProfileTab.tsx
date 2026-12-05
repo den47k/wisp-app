@@ -3,10 +3,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { UpdateProfileRequestSchema, type UpdateProfileRequest } from "@chat/domain";
-import { Avatar, Button, Icon, LinkButton } from "@chat/ui";
+import { Alert, Avatar, Button, Icon, LinkButton } from "@chat/ui";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
 import { avatarFileError } from "@/lib/files";
+import { errorMessage, isValidationError, requestErrorMessage } from "@/lib/errors";
 
 export const ProfileTab = () => {
   const user = useAuthStore((s) => s.user);
@@ -35,7 +36,9 @@ export const ProfileTab = () => {
       const current = useAuthStore.getState().user;
       if (current) setUser({ ...current, name });
     },
-    onError: (e) => setError("name", { message: e.message }),
+    onError: (e) => {
+      if (isValidationError(e)) setError("name", { message: errorMessage(e) });
+    },
   });
 
   const uploadAvatar = useMutation({
@@ -44,7 +47,9 @@ export const ProfileTab = () => {
       const current = useAuthStore.getState().user;
       if (current) setUser({ ...current, avatar });
     },
-    onError: (e) => setAvatarError(e.message),
+    onError: (e) => {
+      if (isValidationError(e)) setAvatarError(errorMessage(e));
+    },
   });
 
   const deleteAvatar = useMutation({
@@ -53,20 +58,43 @@ export const ProfileTab = () => {
       const current = useAuthStore.getState().user;
       if (current) setUser({ ...current, avatar: null });
     },
-    onError: (e) => setAvatarError(e.message),
+    onError: (e) => {
+      if (isValidationError(e)) setAvatarError(errorMessage(e));
+    },
   });
 
   const onPickFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    updateName.reset();
+    uploadAvatar.reset();
+    deleteAvatar.reset();
     const error = avatarFileError(file);
     setAvatarError(error);
     if (error) return;
     uploadAvatar.mutate(file);
   };
 
+  const removeAvatar = () => {
+    setAvatarError(null);
+    updateName.reset();
+    uploadAvatar.reset();
+    deleteAvatar.mutate();
+  };
+
+  const saveName = (body: UpdateProfileRequest) => {
+    setAvatarError(null);
+    uploadAvatar.reset();
+    deleteAvatar.reset();
+    updateName.mutate(body);
+  };
+
   const avatarBusy = uploadAvatar.isPending || deleteAvatar.isPending;
+  const requestError =
+    requestErrorMessage(updateName.error) ??
+    requestErrorMessage(uploadAvatar.error) ??
+    requestErrorMessage(deleteAvatar.error);
 
   return (
     <div>
@@ -90,7 +118,7 @@ export const ProfileTab = () => {
               {uploadAvatar.isPending ? "Uploading…" : "Upload photo"}
             </Button>
             {user?.avatar && (
-              <LinkButton tone="danger" onClick={() => deleteAvatar.mutate()} disabled={avatarBusy}>
+              <LinkButton tone="danger" onClick={removeAvatar} disabled={avatarBusy}>
                 {deleteAvatar.isPending ? "Removing…" : "Remove"}
               </LinkButton>
             )}
@@ -101,7 +129,7 @@ export const ProfileTab = () => {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit((d) => updateName.mutate(d))} noValidate>
+      <form onSubmit={handleSubmit(saveName)} noValidate>
         <div className="wh-fields">
           <div className="wh-field">
             <label className="wh-label" htmlFor="profile-name">
@@ -124,6 +152,7 @@ export const ProfileTab = () => {
             <div className="wh-settings-desc">Usernames can't be changed.</div>
           </div>
         </div>
+        {requestError && <Alert className="wh-settings-alert">{requestError}</Alert>}
         <div className="wh-settings-actions">
           <Button type="submit" variant="primary" size="auto" disabled={!isDirty || updateName.isPending}>
             {updateName.isPending ? "Saving…" : "Save"}

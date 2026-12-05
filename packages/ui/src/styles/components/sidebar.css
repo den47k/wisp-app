@@ -17,6 +17,12 @@
     display: flex; align-items: center; gap: 8px;
     font-size: 15px; font-weight: 600; letter-spacing: -0.01em;
   }
+  .wh-sb-brand--status { color: var(--wh-text-soft); animation: wh-fade-in .15s ease-out; }
+  .wh-sb-brand-dot {
+    width: 7px; height: 7px; border-radius: 50%; flex: none;
+    background: var(--color-danger);
+    animation: wh-blink 1.2s ease-in-out infinite;
+  }
   .wh-search {
     margin: 0 12px 12px;
     display: flex; align-items: center; gap: 8px;

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
 import { Icon, IconButton, cn } from "@chat/ui";
 import { attachmentFileError, formatBytes } from "@/lib/files";
 
@@ -14,6 +21,8 @@ interface ComposerProps {
   allowEmpty?: boolean;
   allowAttachment?: boolean;
   uploadProgress?: number | null;
+  retryKey?: number;
+  cooldown?: { remain: number; progress: number } | null;
 }
 
 export const Composer = ({
@@ -28,12 +37,15 @@ export const Composer = ({
   allowEmpty = false,
   allowAttachment = false,
   uploadProgress = null,
+  retryKey = 0,
+  cooldown = null,
 }: ComposerProps) => {
   const controlled = value !== undefined;
   const [internal, setInternal] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [nudge, setNudge] = useState(0);
   const draft = controlled ? value : internal;
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -70,26 +82,31 @@ export const Composer = ({
     else setInternal(next);
   };
 
-  const ready = !disabled && (allowEmpty || draft.trim().length > 0 || file !== null);
+  const blocked = cooldown !== null;
+  const ready =
+    !disabled && !blocked && (allowEmpty || draft.trim().length > 0 || file !== null);
 
   const submit = async () => {
-    if (!ready) return;
-    const text = draft.trim();
-    if (!file) {
-      onSend(text, null);
-      if (!controlled) setInternal("");
-      ref.current?.focus();
+    if (blocked) {
+      setNudge((n) => n + 1);
       return;
     }
+    if (!ready) return;
+    const text = draft.trim();
     try {
       await onSend(text, file);
       setFile(null);
       if (!controlled) setInternal("");
     } catch {
       return;
+    } finally {
+      ref.current?.focus();
     }
-    ref.current?.focus();
   };
+
+  useEffect(() => {
+    if (retryKey > 0) void submit();
+  }, [retryKey]);
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -117,6 +134,14 @@ export const Composer = ({
 
   return (
     <div className="wh-composer-wrap">
+      {cooldown && (
+        <div className="wh-rl" role="alert" key={nudge} data-nudge={nudge ? "y" : "n"}>
+          <div className="wh-rl-ico">
+            <Icon name="clock" size={14} stroke={1.8} />
+          </div>
+          <div className="wh-rl-ttl">Easy there, you're sending too fast</div>
+        </div>
+      )}
       {(file || fileError) && (
         <div className="wh-composer-attach">
           {file && (
@@ -147,7 +172,7 @@ export const Composer = ({
           {fileError && <div className="wh-err">{fileError}</div>}
         </div>
       )}
-      <div className="wh-composer">
+      <div className={cn("wh-composer", blocked && "is-limited")}>
         {allowAttachment && (
           <>
             <IconButton
@@ -180,16 +205,29 @@ export const Composer = ({
             <Icon name="x" size={16} />
           </button>
         )}
-        <button
-          type="button"
-          className={cn("wh-send", ready && "is-ready")}
-          onClick={() => void submit()}
-          disabled={!ready}
-          title={label}
-          aria-label={label}
-        >
-          <Icon name="send" size={16} />
-        </button>
+        {cooldown ? (
+          <button
+            type="button"
+            className="wh-send wh-send--cool"
+            style={{ "--p": cooldown.progress } as CSSProperties}
+            onClick={() => void submit()}
+            title={`Try again in ${cooldown.remain}s`}
+            aria-label={`Try again in ${cooldown.remain}s`}
+          >
+            <span>{cooldown.remain}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={cn("wh-send", ready && "is-ready")}
+            onClick={() => void submit()}
+            disabled={!ready}
+            title={label}
+            aria-label={label}
+          >
+            <Icon name="send" size={16} />
+          </button>
+        )}
       </div>
     </div>
   );

@@ -2,9 +2,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { RegisterStartRequestSchema, type RegisterStartRequest } from "@chat/domain";
-import { Button, Icon } from "@chat/ui";
+import { Alert, Button, Icon, PasswordField } from "@chat/ui";
 import { api } from "@/lib/api";
-import { PasswordField } from "../PasswordField";
+import { errorMessage } from "@/lib/errors";
+import { useRateLimit } from "@/hooks/useRateLimit";
 
 interface CredentialsStepProps {
   onBack: () => void;
@@ -17,14 +18,23 @@ export const CredentialsStep = ({ onBack, onDone }: CredentialsStepProps) => {
     handleSubmit,
     formState: { errors },
     setError,
+    clearErrors,
   } = useForm<RegisterStartRequest>({
     resolver: zodResolver(RegisterStartRequestSchema),
   });
 
+  const limit = useRateLimit();
+
   const mutation = useMutation({
     mutationFn: (data: RegisterStartRequest) => api.auth.registerStart(data),
     onSuccess: (res) => onDone(res.registration_token, res.email),
-    onError: (e: Error) => setError("root", { message: e.message }),
+    onError: (e: Error) => {
+      if (limit.capture(e)) {
+        clearErrors("root");
+        return;
+      }
+      setError("root", { message: errorMessage(e) });
+    },
   });
 
   return (
@@ -64,13 +74,13 @@ export const CredentialsStep = ({ onBack, onDone }: CredentialsStepProps) => {
           autoComplete="new-password"
         />
 
-        {errors.root && (
-          <div className="wh-err" style={{ marginTop: 8 }}>
-            {errors.root.message}
-          </div>
+        {limit.message ? (
+          <Alert>{limit.message}</Alert>
+        ) : (
+          errors.root && <Alert>{errors.root.message}</Alert>
         )}
 
-        <Button type="submit" disabled={mutation.isPending} className="wh-onb-cta">
+        <Button type="submit" disabled={mutation.isPending || limit.active} className="wh-onb-cta">
           {mutation.isPending ? (
             "Sending…"
           ) : (

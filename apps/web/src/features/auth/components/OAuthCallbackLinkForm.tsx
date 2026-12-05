@@ -7,11 +7,12 @@ import {
   type OAuthConfirmLinkRequest,
   type OAuthConfirmLinkResult,
 } from "@chat/domain";
-import { Button, Icon } from "@chat/ui";
+import { Alert, Button, Icon, PasswordField } from "@chat/ui";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useRateLimit } from "@/hooks/useRateLimit";
 import { deviceName } from "../utils/deviceName";
 import type { Provider } from "../utils/oauth";
-import { PasswordField } from "./PasswordField";
 
 interface OAuthCallbackLinkFormProps {
   provider: Provider;
@@ -29,16 +30,25 @@ export const OAuthCallbackLinkForm = ({
     handleSubmit,
     formState: { errors },
     setError,
+    clearErrors,
   } = useForm<OAuthConfirmLinkRequest>({
     resolver: zodResolver(OAuthConfirmLinkRequestSchema),
     defaultValues: { password: "", device_name: deviceName() },
   });
 
+  const limit = useRateLimit();
+
   const mutation = useMutation({
     mutationFn: (data: OAuthConfirmLinkRequest) =>
       api.auth.oauthConfirmLink(provider, data, linkToken),
     onSuccess: (res) => onResult(res),
-    onError: (e: Error) => setError("root", { message: e.message }),
+    onError: (e: Error) => {
+      if (limit.capture(e)) {
+        clearErrors("root");
+        return;
+      }
+      setError("root", { message: errorMessage(e) });
+    },
   });
 
   const label = provider === "google" ? "Google" : "GitHub";
@@ -65,13 +75,13 @@ export const OAuthCallbackLinkForm = ({
 
         <input type="hidden" {...register("device_name")} />
 
-        {errors.root && (
-          <div className="wh-err" style={{ marginTop: 8 }}>
-            {errors.root.message}
-          </div>
+        {limit.message ? (
+          <Alert>{limit.message}</Alert>
+        ) : (
+          errors.root && <Alert>{errors.root.message}</Alert>
         )}
 
-        <Button type="submit" disabled={mutation.isPending} className="wh-onb-cta">
+        <Button type="submit" disabled={mutation.isPending || limit.active} className="wh-onb-cta">
           {mutation.isPending ? (
             "Linking…"
           ) : (

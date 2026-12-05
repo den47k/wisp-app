@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Avatar, Icon } from "@chat/ui";
 import type { Conversation, User } from "@chat/domain";
+import { errorMessage, isRateLimited, rateLimitMessage } from "@/lib/errors";
 import { useUsersSearch } from "../../hooks/useUsersSearch";
+import { useCooldown } from "@/hooks/useCooldown";
+import { LoadError } from "../LoadError";
 
 interface ActionItem {
   kind: "action";
@@ -60,6 +63,19 @@ export const CommandPalette = ({
   const kbdNav = useRef(false);
 
   const usersQuery = useUsersSearch(q);
+  const searchRetryAfter =
+    isRateLimited(usersQuery.error) && usersQuery.error.retryAfter ? usersQuery.error.retryAfter : 0;
+  const searchLimit = useMemo(
+    () =>
+      searchRetryAfter
+        ? {
+            until: usersQuery.errorUpdatedAt + searchRetryAfter * 1000,
+            total: searchRetryAfter * 1000,
+          }
+        : null,
+    [searchRetryAfter, usersQuery.errorUpdatedAt],
+  );
+  const searchCooldown = useCooldown(searchLimit, () => void usersQuery.refetch());
 
   useEffect(() => {
     if (open) {
@@ -140,7 +156,9 @@ export const CommandPalette = ({
 
   const userSearchActive = q.trim().length >= 2;
   const showConvoGroup = convoItems.length > 0;
-  const showUserGroup = userSearchActive && (usersQuery.isFetching || userItems.length > 0);
+  const searchError = userSearchActive && usersQuery.isError && !usersQuery.isFetching;
+  const showUserGroup =
+    userSearchActive && (usersQuery.isFetching || userItems.length > 0 || searchError);
   const showActionGroup = actionItems.length > 0;
 
   return (
@@ -158,7 +176,7 @@ export const CommandPalette = ({
         </div>
 
         <div className="wh-cmd-list" ref={listRef}>
-          {all.length === 0 && !usersQuery.isFetching && (
+          {all.length === 0 && !usersQuery.isFetching && !searchError && (
             <div className="wh-cmd-empty">Nothing matches.</div>
           )}
 
@@ -189,6 +207,17 @@ export const CommandPalette = ({
           {showUserGroup && <div className="wh-cmd-group">People</div>}
           {showUserGroup && usersQuery.isFetching && userItems.length === 0 && (
             <div className="wh-cmd-empty">Searching…</div>
+          )}
+          {searchError && userItems.length === 0 && (
+            <LoadError
+              compact
+              title={
+                searchCooldown
+                  ? rateLimitMessage(searchCooldown.remain)
+                  : errorMessage(usersQuery.error, "Search failed.")
+              }
+              onRetry={searchCooldown ? undefined : () => void usersQuery.refetch()}
+            />
           )}
           {userItems.map((it) => {
             const i = all.indexOf(it);

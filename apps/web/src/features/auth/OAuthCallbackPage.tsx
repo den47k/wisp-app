@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { LoginSuccess, OAuthCallbackResult } from "@chat/domain";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
+import { errorMessage } from "@/lib/errors";
 import { deviceName } from "./utils/deviceName";
 import type { Provider } from "./utils/oauth";
 import { AuthShell } from "./components/AuthShell";
@@ -70,7 +71,7 @@ export const OAuthCallbackPage = () => {
         }
       })
       .catch((e: unknown) => {
-        const msg = e instanceof Error ? e.message : "OAuth failed";
+        const msg = errorMessage(e, "OAuth failed");
         setView({ kind: "error", message: msg });
       });
   }, [provider, code, state, errorParam, navigate, setSession]);

@@ -6,8 +6,12 @@ export interface RealtimeClientOptions {
   getSubscriptionToken: (channel: string) => Promise<string>;
 }
 
+export type RealtimeState = "connecting" | "connected" | "disconnected";
+
 export interface RealtimeClient {
   connect: () => void;
+  state: () => RealtimeState;
+  onStateChange: (cb: (state: RealtimeState) => void) => () => void;
   disconnect: () => void;
   subscribe: <T = unknown>(
     channel: string,
@@ -28,6 +32,20 @@ export const createRealtimeClient = ({
   return {
     connect: () => centrifuge.connect(),
     disconnect: () => centrifuge.disconnect(),
+    state: () => centrifuge.state as RealtimeState,
+    onStateChange(cb) {
+      const onConnecting = () => cb("connecting");
+      const onConnected = () => cb("connected");
+      const onDisconnected = () => cb("disconnected");
+      centrifuge.on("connecting", onConnecting);
+      centrifuge.on("connected", onConnected);
+      centrifuge.on("disconnected", onDisconnected);
+      return () => {
+        centrifuge.removeListener("connecting", onConnecting);
+        centrifuge.removeListener("connected", onConnected);
+        centrifuge.removeListener("disconnected", onDisconnected);
+      };
+    },
     subscribe(channel, handlers) {
       const sub =
         centrifuge.getSubscription(channel) ??

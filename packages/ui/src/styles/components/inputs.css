@@ -21,8 +21,8 @@
   .wh-input-wrap.is-readonly { background: transparent; }
   .wh-input-wrap.is-readonly input { color: var(--wh-text-soft); cursor: default; }
   .wh-input-wrap.is-err {
-    border-color: oklch(0.65 0.22 25);
-    box-shadow: 0 0 0 4px oklch(0.65 0.22 25 / 0.1);
+    border-color: color-mix(in oklab, oklch(0.65 0.18 25) 55%, var(--wh-line));
+    box-shadow: 0 0 0 4px color-mix(in oklab, oklch(0.65 0.18 25) 10%, transparent);
   }
   .wh-input-wrap input, .wh-input-wrap textarea {
     flex: 1; border: 0; background: transparent; outline: none;
@@ -35,6 +35,21 @@
     border-radius: 6px;
   }
   .wh-input-aff:hover { color: var(--wh-text); }
-  .wh-err { font-size: 12px; color: oklch(0.60 0.22 25); }
+  .wh-err {
+    display: flex; align-items: flex-start; gap: 6px;
+    font-size: 12px; line-height: 1.4; color: oklch(0.60 0.19 25);
+    animation: wh-step-in .18s cubic-bezier(.2,.7,.2,1);
+  }
+  .wh-err::before {
+    content: ''; flex-shrink: 0;
+    width: 13px; height: 13px; margin-top: 1.5px;
+    background: currentColor;
+    -webkit-mask: var(--wh-err-icon) center / contain no-repeat;
+    mask: var(--wh-err-icon) center / contain no-repeat;
+  }
+  [data-theme="dark"] .wh-err { color: oklch(0.74 0.16 25); }
+  :root {
+    --wh-err-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
+  }
   .wh-hint { font-size: 12px; color: var(--wh-text-dim); font-family: var(--wh-mono); }
 }

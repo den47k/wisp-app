@@ -4,10 +4,11 @@ import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ResetPasswordRequestSchema, type ResetPasswordRequest } from "@chat/domain";
 import { ApiValidationError } from "@chat/api-client";
-import { Button, Icon } from "@chat/ui";
+import { Alert, Button, Icon, PasswordField } from "@chat/ui";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useRateLimit } from "@/hooks/useRateLimit";
 import { AuthShell } from "./components/AuthShell";
-import { PasswordField } from "./components/PasswordField";
 
 export const ResetPasswordPage = () => {
   const navigate = useNavigate();
@@ -20,22 +21,29 @@ export const ResetPasswordPage = () => {
     handleSubmit,
     formState: { errors },
     setError,
+    clearErrors,
   } = useForm<ResetPasswordRequest>({
     resolver: zodResolver(ResetPasswordRequestSchema),
     defaultValues: { token, email, password: "", password_confirmation: "" },
   });
 
+  const limit = useRateLimit();
+
   const mutation = useMutation({
     mutationFn: (data: ResetPasswordRequest) => api.auth.resetPassword(data),
     onSuccess: () => navigate("/login?reset=1", { replace: true }),
     onError: (e: unknown) => {
+      if (limit.capture(e)) {
+        clearErrors("root");
+        return;
+      }
       if (e instanceof ApiValidationError) {
         for (const [field, msgs] of Object.entries(e.errors)) {
           setError(field as keyof ResetPasswordRequest, { message: msgs[0] ?? "Invalid" });
         }
         return;
       }
-      const msg = e instanceof Error ? e.message : "Reset failed";
+      const msg = errorMessage(e, "Reset failed");
       setError("root", { message: msg });
     },
   });
@@ -84,13 +92,13 @@ export const ResetPasswordPage = () => {
           autoComplete="new-password"
         />
 
-        {errors.root && (
-          <div className="wh-err" style={{ marginTop: 8 }}>
-            {errors.root.message}
-          </div>
+        {limit.message ? (
+          <Alert>{limit.message}</Alert>
+        ) : (
+          errors.root && <Alert>{errors.root.message}</Alert>
         )}
 
-        <Button type="submit" disabled={mutation.isPending} className="wh-onb-cta">
+        <Button type="submit" disabled={mutation.isPending || limit.active} className="wh-onb-cta">
           {mutation.isPending ? (
             "Resetting…"
           ) : (

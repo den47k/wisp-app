@@ -7,6 +7,7 @@ import { Composer } from "./Composer";
 import { ChatPaneSkeleton, OlderMessagesSkeleton } from "./ChatPaneSkeleton";
 import { formatDay, isSameDay } from "../../utils/time";
 import { useAuthStore } from "@/stores/auth";
+import { LoadError } from "../LoadError";
 
 
 interface ChatPaneProps {
@@ -30,6 +31,13 @@ interface ChatPaneProps {
   onCancelEdit?: () => void;
   onDeleteConversation?: () => void;
   deleteConversationPending?: boolean;
+  deleteConversationError?: string | null;
+  onCloseDeleteConversation?: () => void;
+  loadError?: unknown;
+  olderError?: boolean;
+  onRetryLoad?: () => void;
+  sendRetryKey?: number;
+  sendCooldown?: { remain: number; progress: number } | null;
 }
 
 export const ChatPane = ({
@@ -53,6 +61,13 @@ export const ChatPane = ({
   onCancelEdit,
   onDeleteConversation,
   deleteConversationPending,
+  deleteConversationError,
+  onCloseDeleteConversation,
+  loadError,
+  olderError,
+  onRetryLoad,
+  sendRetryKey,
+  sendCooldown,
 }: ChatPaneProps) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const topSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -96,7 +111,7 @@ export const ChatPane = ({
   useEffect(() => {
     const root = scrollRef.current;
     const sentinel = topSentinelRef.current;
-    if (!root || !sentinel || !hasOlder || isLoadingOlder) return;
+    if (!root || !sentinel || !hasOlder || isLoadingOlder || olderError) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -106,7 +121,7 @@ export const ChatPane = ({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasOlder, isLoadingOlder, messages.length, isLoading]);
+  }, [hasOlder, isLoadingOlder, olderError, messages.length, isLoading]);
 
   const placeholder = editing
     ? "Edit message…"
@@ -149,9 +164,15 @@ export const ChatPane = ({
         <ChatPaneSkeleton />
       ) : (
         <div className="wh-chat-scroll wh-chat-scroll--thread" ref={scrollRef}>
+          {loadError != null && messages.length === 0 && (
+            <LoadError title="Couldn't load messages" error={loadError} onRetry={onRetryLoad} />
+          )}
           <div className="wh-chat-thread">
             <div ref={topSentinelRef} aria-hidden="true" />
             {isLoadingOlder && <OlderMessagesSkeleton />}
+            {olderError && (
+              <LoadError compact title="Couldn't load older messages" onRetry={onLoadOlder} />
+            )}
             {messages.map((m, i) => {
               const prev = messages[i - 1];
               const next = messages[i + 1];
@@ -199,6 +220,8 @@ export const ChatPane = ({
           allowAttachment
           uploadProgress={uploadProgress}
           focusKey={conversation.id}
+          retryKey={sendRetryKey}
+          cooldown={sendCooldown}
         />
       )}
 
@@ -213,13 +236,17 @@ export const ChatPane = ({
 
       <ConfirmDialog
         open={confirmDeleteConversation}
-        onClose={() => setConfirmDeleteConversation(false)}
+        onClose={() => {
+          setConfirmDeleteConversation(false);
+          onCloseDeleteConversation?.();
+        }}
         onConfirm={() => onDeleteConversation?.()}
         title="Delete this conversation?"
         description="It will be removed for both of you, including all messages and files. This can't be undone."
         confirmLabel="Delete"
         pending={deleteConversationPending}
         pendingLabel="Deleting…"
+        error={deleteConversationError}
       />
     </section>
   );

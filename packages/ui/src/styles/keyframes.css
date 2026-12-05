@@ -19,6 +19,10 @@
   30% { opacity: 1; transform: translateY(-2px); }
 }
 @keyframes wh-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wh-tst-in { from { opacity: 0; transform: translateY(14px) scale(.96); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes wh-rl-nudge { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 45% { transform: translateX(4px); } 70% { transform: translateX(-2px); } }
+@keyframes wh-tst-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes wh-blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
 @keyframes wh-cmd-in {
   from { opacity: 0; transform: translateY(-8px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }

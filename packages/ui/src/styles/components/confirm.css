@@ -20,6 +20,7 @@
   }
   .wh-confirm-h { font-size: 16px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
   .wh-confirm-desc { font-size: 13px; color: var(--wh-text-soft); margin: 0 0 18px; line-height: 1.5; }
+  .wh-confirm-err { margin: -6px 0 16px; }
   .wh-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
   .wh-confirm-actions .wh-btn { width: auto; height: 38px; padding: 0 16px; font-size: 13px; }
 }

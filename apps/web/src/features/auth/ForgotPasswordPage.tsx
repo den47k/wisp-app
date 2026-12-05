@@ -4,8 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ForgotPasswordRequestSchema, type ForgotPasswordRequest } from "@chat/domain";
-import { Button, Icon } from "@chat/ui";
+import { Alert, Button, Icon } from "@chat/ui";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useRateLimit } from "@/hooks/useRateLimit";
 import { AuthShell } from "./components/AuthShell";
 
 export const ForgotPasswordPage = () => {
@@ -16,14 +18,23 @@ export const ForgotPasswordPage = () => {
     handleSubmit,
     formState: { errors },
     setError,
+    clearErrors,
   } = useForm<ForgotPasswordRequest>({
     resolver: zodResolver(ForgotPasswordRequestSchema),
   });
 
+  const limit = useRateLimit();
+
   const mutation = useMutation({
     mutationFn: (data: ForgotPasswordRequest) => api.auth.forgotPassword(data),
     onSuccess: () => setSent(true),
-    onError: (e: Error) => setError("root", { message: e.message }),
+    onError: (e: Error) => {
+      if (limit.capture(e)) {
+        clearErrors("root");
+        return;
+      }
+      setError("root", { message: errorMessage(e) });
+    },
   });
 
   return (
@@ -54,13 +65,13 @@ export const ForgotPasswordPage = () => {
             {errors.email && <div className="wh-err">{errors.email.message}</div>}
           </div>
 
-          {errors.root && (
-            <div className="wh-err" style={{ marginTop: 8 }}>
-              {errors.root.message}
-            </div>
+          {limit.message ? (
+            <Alert>{limit.message}</Alert>
+          ) : (
+            errors.root && <Alert>{errors.root.message}</Alert>
           )}
 
-          <Button type="submit" disabled={mutation.isPending} className="wh-onb-cta">
+          <Button type="submit" disabled={mutation.isPending || limit.active} className="wh-onb-cta">
             {mutation.isPending ? (
               "Sending…"
             ) : (

@@ -7,10 +7,11 @@ import {
   type LoginSuccess,
   type TwoFactorVerifyRequest,
 } from "@chat/domain";
-import { Button, Icon } from "@chat/ui";
+import { Alert, Button, Icon, OtpInput } from "@chat/ui";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useRateLimit } from "@/hooks/useRateLimit";
 import { deviceName } from "../../utils/deviceName";
-import { OtpInput } from "../OtpInput";
 
 interface TwoFactorStepProps {
   challengeToken: string;
@@ -27,11 +28,14 @@ export const TwoFactorStep = ({ challengeToken, onLoggedIn, onBack }: TwoFactorS
     handleSubmit,
     formState: { errors },
     setError,
+    clearErrors,
     setValue,
   } = useForm<TwoFactorVerifyRequest>({
     resolver: zodResolver(TwoFactorVerifyRequestSchema),
     defaultValues: { code: "", recovery_code: "", device_name: deviceName() },
   });
+
+  const limit = useRateLimit();
 
   const verify = useMutation({
     mutationFn: (data: TwoFactorVerifyRequest) => {
@@ -43,7 +47,13 @@ export const TwoFactorStep = ({ challengeToken, onLoggedIn, onBack }: TwoFactorS
       return api.auth.twoFactorVerify(body, challengeToken);
     },
     onSuccess: (res) => onLoggedIn(res),
-    onError: (e: Error) => setError("root", { message: e.message }),
+    onError: (e: Error) => {
+      if (limit.capture(e)) {
+        clearErrors("root");
+        return;
+      }
+      setError("root", { message: errorMessage(e) });
+    },
   });
 
   return (
@@ -100,13 +110,13 @@ export const TwoFactorStep = ({ challengeToken, onLoggedIn, onBack }: TwoFactorS
 
         <input type="hidden" {...register("device_name")} />
 
-        {errors.root && (
-          <div className="wh-err" style={{ marginTop: 8 }}>
-            {errors.root.message}
-          </div>
+        {limit.message ? (
+          <Alert>{limit.message}</Alert>
+        ) : (
+          errors.root && <Alert>{errors.root.message}</Alert>
         )}
 
-        <Button type="submit" disabled={verify.isPending} className="wh-onb-cta">
+        <Button type="submit" disabled={verify.isPending || limit.active} className="wh-onb-cta">
           {verify.isPending ? (
             "Verifying…"
           ) : (

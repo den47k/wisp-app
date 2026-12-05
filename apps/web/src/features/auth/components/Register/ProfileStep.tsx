@@ -7,9 +7,11 @@ import {
   type LoginSuccess,
   type RegisterProfileRequest,
 } from "@chat/domain";
-import { Avatar, Button, Icon, LinkButton } from "@chat/ui";
+import { Alert, Avatar, Button, Icon, LinkButton } from "@chat/ui";
 import { api } from "@/lib/api";
 import { avatarFileError, firstFrameUrl } from "@/lib/files";
+import { errorMessage } from "@/lib/errors";
+import { toastError } from "@/stores/toasts";
 import { deviceName } from "../../utils/deviceName";
 
 interface ProfileStepProps {
@@ -75,15 +77,17 @@ export const ProfileStep = ({ token, onDone }: ProfileStepProps) => {
         const { avatar } = await api.users.uploadAvatar(res.user.id, photo, res.token);
         return { ...res, user: { ...res.user, avatar } };
       } catch {
+        toastError("Photo wasn't uploaded", "Your account is ready. You can add a photo in Settings.");
         return res;
       }
     },
     onSuccess: (res) => onDone(res.token, res.user),
-    onError: (e: Error) => setError("root", { message: e.message }),
+    onError: (e: Error) => setError("root", { message: errorMessage(e) }),
   });
 
   const suggest = useMutation({
     mutationFn: () => api.auth.suggestTag(token),
+    meta: { errorTitle: "Couldn't suggest a tag" },
     onSuccess: (res) => {
       if (!tag && res.suggestions.length > 0) {
         setValue("tag", res.suggestions[0]!, { shouldValidate: false });
@@ -157,11 +161,7 @@ export const ProfileStep = ({ token, onDone }: ProfileStepProps) => {
 
         <input type="hidden" {...register("device_name")} />
 
-        {errors.root && (
-          <div className="wh-err" style={{ marginTop: 8 }}>
-            {errors.root.message}
-          </div>
-        )}
+        {errors.root && <Alert>{errors.root.message}</Alert>}
 
         <Button type="submit" disabled={submit.isPending} className="wh-onb-cta">
           {submit.isPending ? (

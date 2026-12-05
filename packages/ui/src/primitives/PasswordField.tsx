@@ -1,10 +1,9 @@
-import { useState } from "react";
-import type { FieldError, UseFormRegisterReturn } from "react-hook-form";
-import { Icon } from "@chat/ui";
+import { useState, type InputHTMLAttributes, type Ref } from "react";
+import { Icon } from "../icons";
 
 interface PasswordFieldProps {
-  registration: UseFormRegisterReturn;
-  error?: FieldError;
+  registration: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> };
+  error?: { message?: string };
   placeholder: string;
   autoComplete: "current-password" | "new-password";
   autoFocus?: boolean;

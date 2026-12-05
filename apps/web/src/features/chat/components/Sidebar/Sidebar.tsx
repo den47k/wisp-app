@@ -4,6 +4,8 @@ import type { Conversation } from "@chat/domain";
 import { useAuthStore } from "@/stores/auth";
 import { ConversationListItem } from "./ConversationListItem";
 import { SidebarSkeleton } from "./SidebarSkeleton";
+import { LoadError } from "../LoadError";
+import { SidebarBrand } from "./SidebarBrand";
 
 interface SidebarProps {
   conversations: Conversation[];
@@ -16,6 +18,9 @@ interface SidebarProps {
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onLoadMore?: () => void;
+  loadError?: unknown;
+  loadMoreError?: boolean;
+  onRetry?: () => void;
 }
 
 const matches = (c: Conversation, q: string) => {
@@ -37,13 +42,17 @@ export const Sidebar = ({
   hasMore,
   isLoadingMore,
   onLoadMore,
+  loadError,
+  loadMoreError,
+  onRetry,
 }: SidebarProps) => {
   const user = useAuthStore((s) => s.user);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
   const onLoadMoreRef = useRef(onLoadMore);
   const filtered = conversations.filter((c) => matches(c, query));
-  const showEmpty = !isLoading && filtered.length === 0;
+  const showError = !isLoading && loadError != null && filtered.length === 0;
+  const showEmpty = !isLoading && !showError && filtered.length === 0;
 
   useEffect(() => {
     onLoadMoreRef.current = onLoadMore;
@@ -52,7 +61,7 @@ export const Sidebar = ({
   useEffect(() => {
     const root = scrollRef.current;
     const sentinel = bottomSentinelRef.current;
-    if (!root || !sentinel || !hasMore || isLoadingMore) return;
+    if (!root || !sentinel || !hasMore || isLoadingMore || loadMoreError) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -62,14 +71,12 @@ export const Sidebar = ({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, isLoadingMore, conversations.length, isLoading, showEmpty]);
+  }, [hasMore, isLoadingMore, loadMoreError, conversations.length, isLoading, showEmpty]);
 
   return (
     <aside className="wh-sidebar">
       <div className="wh-sb-top">
-        <div className="wh-sb-brand">
-          <span>Wisp</span>
-        </div>
+        <SidebarBrand />
       </div>
 
       {isLoading ? (
@@ -84,6 +91,10 @@ export const Sidebar = ({
 
       {isLoading ? (
         <SidebarSkeleton.ConvoList />
+      ) : showError ? (
+        <div className="wh-sb-scroll">
+          <LoadError title="Couldn't load chats" error={loadError} onRetry={onRetry} />
+        </div>
       ) : showEmpty ? (
         <div className="wh-sb-scroll">
           <div className="wh-sb-empty-state">
@@ -105,6 +116,9 @@ export const Sidebar = ({
             />
           ))}
           {isLoadingMore && <SidebarSkeleton.MoreRows />}
+          {loadMoreError && (
+            <LoadError compact title="Couldn't load more chats" onRetry={onLoadMore} />
+          )}
           <div ref={bottomSentinelRef} aria-hidden="true" />
         </div>
       )}
