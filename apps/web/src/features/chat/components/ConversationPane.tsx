@@ -26,6 +26,8 @@ export const ConversationPane = () => {
   const applyDeletedLastMessage = useConversationsStore((s) => s.applyDeletedLastMessage);
   const patchLastMessage = useConversationsStore((s) => s.patchLastMessage);
   const setActiveId = useConversationsStore((s) => s.setActiveId);
+  const atBottom = useConversationsStore((s) => s.activeAtBottom);
+  const setActiveAtBottom = useConversationsStore((s) => s.setActiveAtBottom);
   const listSettled = useConversationsStore((s) => s.status === "ready" || s.status === "error");
 
   const messages = useMessagesStore(selectMessages(conversation?.id));
@@ -78,8 +80,8 @@ export const ConversationPane = () => {
   }, [activeId, setActiveId]);
 
   useEffect(() => {
-    if (activeId && hasUnread && visible) markConversationRead(activeId);
-  }, [activeId, hasUnread, visible]);
+    if (activeId && hasUnread && visible && atBottom) markConversationRead(activeId);
+  }, [activeId, hasUnread, visible, atBottom]);
 
   const applySent = ({ message, conversation: updatedConvo }: StoreMessageResponse["data"]) => {
     upsertMessage(updatedConvo.id, message);
@@ -227,6 +229,7 @@ export const ConversationPane = () => {
       hasOlder={messagesQuery.hasNextPage}
       isLoadingOlder={messagesQuery.isFetchingNextPage}
       onLoadOlder={loadOlder}
+      onBottomVisibleChange={setActiveAtBottom}
       onSend={handleSend}
       onEditMessage={handleEditMessage}
       onDeleteMessage={handleDeleteMessage}

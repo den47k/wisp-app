@@ -29,6 +29,24 @@
     scrollbar-width: thin; scrollbar-color: var(--wh-line) transparent;
   }
   .wh-chat-scroll--thread { flex-direction: column-reverse; }
+  .wh-chat-main {
+    position: relative; flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  .wh-new-msgs {
+    position: absolute; bottom: 12px; left: 50%; z-index: 2;
+    transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 30px; padding: 0 12px 0 4px;
+    border: 1px solid var(--wh-line); border-radius: 999px;
+    background: var(--wh-surface-2); box-shadow: var(--wh-shadow-md);
+    color: var(--wh-text-soft); font: inherit; font-size: 12px; font-weight: 500;
+    cursor: pointer; white-space: nowrap;
+    animation: wh-fade-in .18s ease-out;
+    transition: background .15s, color .15s;
+  }
+  .wh-new-msgs:hover { background: var(--wh-surface-solid); color: var(--wh-text); }
+  .wh-new-msgs > svg { color: var(--wh-text-dim); flex: none; }
   .wh-chat-thread { display: flex; flex-direction: column; gap: 2px; }
   .wh-chat-scroll::-webkit-scrollbar { width: 8px; }
   .wh-chat-scroll::-webkit-scrollbar-thumb { background: var(--wh-line); border-radius: 4px; }

@@ -8,6 +8,9 @@ export const isViewingConversation = (conversationId: string): boolean =>
   useConversationsStore.getState().activeId === conversationId &&
   document.visibilityState === "visible";
 
+export const isReadingLatest = (conversationId: string): boolean =>
+  isViewingConversation(conversationId) && useConversationsStore.getState().activeAtBottom;
+
 export const markConversationRead = (conversationId: string): void => {
   useConversationsStore.getState().setHasUnread(conversationId, false);
 

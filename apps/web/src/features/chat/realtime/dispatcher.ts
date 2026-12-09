@@ -9,7 +9,7 @@ import {
 import { useConversationsStore } from "@/stores/conversations";
 import { useMessagesStore } from "@/stores/messages";
 import { queryClient } from "@/app/query-client";
-import { isViewingConversation, markConversationRead } from "../utils/readState";
+import { isReadingLatest, isViewingConversation, markConversationRead } from "../utils/readState";
 import { notifyIncomingMessage } from "../utils/notify";
 
 interface DispatchContext {
@@ -41,6 +41,7 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
       const existing = convStore.byId[convoId];
       const fromOther = msg.sender?.id !== ctx.currentUserId;
       const viewing = isViewingConversation(convoId);
+      const reading = isReadingLatest(convoId);
 
       if (fromOther && !viewing) {
         const segment = existing?.userTag ?? msg.sender.tag;
@@ -52,10 +53,10 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
           ...existing,
           lastMessage: msg,
           updatedAt: msg.createdAt,
-          hasUnread: (fromOther && !viewing) || existing.hasUnread,
+          hasUnread: (fromOther && !reading) || existing.hasUnread,
         };
         convStore.upsert(updated);
-        if (fromOther && viewing) markConversationRead(convoId);
+        if (fromOther && reading) markConversationRead(convoId);
       } else if (convStore.ephemeral?.id !== convoId) {
         void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       }
@@ -84,7 +85,7 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
       if (wasLastMessage) {
         convStore.applyDeletedLastMessage(conversationId, newLastMessage);
       }
-      if (!isViewingConversation(conversationId)) {
+      if (!isReadingLatest(conversationId)) {
         convStore.setHasUnread(conversationId, hasUnread);
       }
       return;

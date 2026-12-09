@@ -12,6 +12,7 @@ export type IconName =
   | "check"
   | "doubleCheck"
   | "arrow"
+  | "arrowDown"
   | "back"
   | "x"
   | "eye"
@@ -87,6 +88,7 @@ export const ICON_PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  arrowDown: <path d="M12 5v14M6 13l6 6 6-6" />,
   back: <path d="M19 12H5M11 18l-6-6 6-6" />,
   x: <path d="M18 6 6 18M6 6l12 12" />,
   eye: (
