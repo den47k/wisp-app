@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Message } from "@chat/domain";
+import type { Message, User } from "@chat/domain";
 
 export type MessagesStatus = "idle" | "loading" | "ready" | "error";
 
@@ -14,6 +14,7 @@ interface MessagesState {
   upsertMessage: (conversationId: string, msg: Message) => void;
   removeMessage: (conversationId: string, messageId: string) => void;
   clearConversation: (conversationId: string) => void;
+  applyUserUpdate: (user: User) => void;
   clear: () => void;
 }
 
@@ -92,6 +93,21 @@ export const useMessagesStore = create<MessagesState>((set) => ({
       const { [conversationId]: _cursor, ...nextCursorByConversation } = s.nextCursorByConversation;
       const { [conversationId]: _status, ...statusByConversation } = s.statusByConversation;
       return { byConversation, nextCursorByConversation, statusByConversation, byId: byIdNext };
+    }),
+  applyUserUpdate: (user) =>
+    set((s) => {
+      let changed = false;
+      const withSender = (m: Message) => (m.sender.id === user.id ? { ...m, sender: user } : m);
+      const byConversation: Record<string, Message[]> = {};
+      for (const [id, list] of Object.entries(s.byConversation)) {
+        const touched = list.some((m) => m.sender.id === user.id);
+        byConversation[id] = touched ? list.map(withSender) : list;
+        if (touched) changed = true;
+      }
+      if (!changed) return s;
+      const byId: Record<string, Message> = {};
+      for (const [id, m] of Object.entries(s.byId)) byId[id] = withSender(m);
+      return { byConversation, byId };
     }),
   clear: () =>
     set({

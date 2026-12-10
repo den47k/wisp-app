@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ConversationSchema } from "./conversation";
 import { MessageSchema } from "./message";
+import { UserSchema } from "./user";
 
 export const RealtimeTokenResponseSchema = z.object({
   token: z.string(),
@@ -46,15 +47,21 @@ export const ConversationDeletedPayloadSchema = z.object({
   id: z.string().uuid(),
 });
 
+export const UserUpdatedPayloadSchema = z.object({
+  user: UserSchema,
+});
+
 export type RealtimeEnvelope = z.infer<typeof RealtimeEnvelopeSchema>;
 export type MessageEventPayload = z.infer<typeof MessageEventPayloadSchema>;
 export type MessageDeletedPayload = z.infer<typeof MessageDeletedPayloadSchema>;
 export type ConversationCreatedPayload = z.infer<typeof ConversationCreatedPayloadSchema>;
 export type ConversationDeletedPayload = z.infer<typeof ConversationDeletedPayloadSchema>;
+export type UserUpdatedPayload = z.infer<typeof UserUpdatedPayloadSchema>;
 
 export type RealtimeEventName =
   | "message.created"
   | "message.updated"
   | "message.deleted"
   | "conversation.created"
-  | "conversation.deleted";
+  | "conversation.deleted"
+  | "user.updated";

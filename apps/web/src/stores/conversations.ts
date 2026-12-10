@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Conversation, Message } from "@chat/domain";
+import type { Conversation, Message, User } from "@chat/domain";
 
 export type ConversationsStatus = "idle" | "loading" | "ready" | "error";
 
@@ -24,6 +24,7 @@ interface ConversationsState {
   applyDeletedLastMessage: (conversationId: string, newLastMessage: Message | null) => void;
   patchLastMessage: (conversationId: string, msg: Message) => void;
   setHasUnread: (conversationId: string, hasUnread: boolean) => void;
+  applyUserUpdate: (user: User, viewerId: string) => void;
   clear: () => void;
 }
 
@@ -35,6 +36,19 @@ const indexItems = (items: Conversation[]) => {
     if (c.userTag) byTag[c.userTag] = c.id;
   }
   return { byId, byTag };
+};
+
+const withUser = (c: Conversation, user: User, viewerId: string): Conversation => {
+  const inParticipants = c.participants.some((p) => p.id === user.id);
+  const isLastSender = c.lastMessage?.sender.id === user.id;
+  if (!inParticipants && !isLastSender) return c;
+  const showsUser = inParticipants && c.type !== "group" && user.id !== viewerId;
+  return {
+    ...c,
+    participants: c.participants.map((p) => (p.id === user.id ? user : p)),
+    lastMessage: isLastSender && c.lastMessage ? { ...c.lastMessage, sender: user } : c.lastMessage,
+    ...(showsUser ? { title: user.name, avatar: user.avatar } : {}),
+  };
 };
 
 const activityOf = (c: Conversation) => c.lastMessage?.createdAt ?? c.createdAt;
@@ -121,6 +135,18 @@ export const useConversationsStore = create<ConversationsState>((set) => ({
       const patched: Conversation = { ...existing, hasUnread };
       const items = s.items.map((it) => (it.id === conversationId ? patched : it));
       return { items, ...indexItems(items) };
+    }),
+  applyUserUpdate: (user, viewerId) =>
+    set((s) => {
+      let changed = false;
+      const items = s.items.map((c) => {
+        const next = withUser(c, user, viewerId);
+        if (next !== c) changed = true;
+        return next;
+      });
+      const ephemeral = s.ephemeral ? withUser(s.ephemeral, user, viewerId) : null;
+      if (!changed && ephemeral === s.ephemeral) return s;
+      return changed ? { items, ephemeral, ...indexItems(items) } : { ephemeral };
     }),
   clear: () =>
     set({

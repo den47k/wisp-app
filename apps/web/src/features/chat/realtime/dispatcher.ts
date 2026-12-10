@@ -4,10 +4,12 @@ import {
   MessageDeletedPayloadSchema,
   MessageEventPayloadSchema,
   RealtimeEnvelopeSchema,
+  UserUpdatedPayloadSchema,
   type Conversation,
 } from "@chat/domain";
 import { useConversationsStore } from "@/stores/conversations";
 import { useMessagesStore } from "@/stores/messages";
+import { useAuthStore } from "@/stores/auth";
 import { queryClient } from "@/app/query-client";
 import { isReadingLatest, isViewingConversation, markConversationRead } from "../utils/readState";
 import { notifyIncomingMessage } from "../utils/notify";
@@ -108,6 +110,21 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
       convStore.remove(id);
       useMessagesStore.getState().clearConversation(id);
       if (wasOpen) ctx.onOpenConversationRemoved();
+      return;
+    }
+
+    case "user.updated": {
+      const parsed = UserUpdatedPayloadSchema.safeParse(data);
+      if (!parsed.success) return logParseError(event, parsed.error);
+      const { user } = parsed.data;
+      useConversationsStore.getState().applyUserUpdate(user, ctx.currentUserId);
+      useMessagesStore.getState().applyUserUpdate(user);
+      if (user.id === ctx.currentUserId) {
+        const auth = useAuthStore.getState();
+        if (auth.user) {
+          auth.setUser({ ...auth.user, name: user.name, tag: user.tag, avatar: user.avatar });
+        }
+      }
       return;
     }
 
