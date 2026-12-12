@@ -15,8 +15,9 @@ export interface RealtimeClient {
   disconnect: () => void;
   subscribe: <T = unknown>(
     channel: string,
-    handlers: { onPublication?: (data: T) => void } & Partial<SubscriptionEvents>,
+    handlers: { onPublication?: (data: T, publisher?: string) => void } & Partial<SubscriptionEvents>,
   ) => () => void;
+  publish: (channel: string, data: unknown) => Promise<void>;
   raw: Centrifuge;
 }
 
@@ -55,7 +56,7 @@ export const createRealtimeClient = ({
 
       const { onPublication, ...rest } = handlers;
       if (onPublication) {
-        sub.on("publication", (ctx) => onPublication(ctx.data as never));
+        sub.on("publication", (ctx) => onPublication(ctx.data as never, ctx.info?.user));
       }
       for (const [event, handler] of Object.entries(rest)) {
         if (handler) sub.on(event as keyof SubscriptionEvents, handler as never);
@@ -67,6 +68,9 @@ export const createRealtimeClient = ({
         sub.removeAllListeners();
         centrifuge.removeSubscription(sub);
       };
+    },
+    async publish(channel, data) {
+      await centrifuge.getSubscription(channel)?.publish(data);
     },
     raw: centrifuge,
   };

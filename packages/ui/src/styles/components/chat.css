@@ -22,6 +22,7 @@
   .wh-chat-name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
   .wh-online-text { font-size: 11px; color: oklch(0.62 0.17 150); font-weight: 500; margin-left: 6px; }
   .wh-chat-sub { font-size: 11.5px; color: var(--wh-text-dim); margin-top: 1px; }
+  .wh-chat-sub--typing { color: var(--wh-accent-1); }
   .wh-chat-scroll {
     flex: 1; min-height: 0; overflow-y: auto;
     padding: 24px 24px 8px;

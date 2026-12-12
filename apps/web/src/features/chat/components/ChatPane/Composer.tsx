@@ -15,6 +15,7 @@ interface ComposerProps {
   disabled?: boolean;
   value?: string;
   onChange?: (v: string) => void;
+  onDraftChange?: (text: string) => void;
   submitLabel?: string;
   onCancel?: () => void;
   focusKey?: string;
@@ -31,6 +32,7 @@ export const Composer = ({
   disabled = false,
   value,
   onChange,
+  onDraftChange,
   submitLabel,
   onCancel,
   focusKey,
@@ -80,6 +82,7 @@ export const Composer = ({
   const setDraft = (next: string) => {
     if (controlled) onChange?.(next);
     else setInternal(next);
+    onDraftChange?.(next);
   };
 
   const blocked = cooldown !== null;

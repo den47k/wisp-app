@@ -10,6 +10,8 @@ import { useMessagesStore, selectMessages } from "@/stores/messages";
 import { useMessagesQuery } from "../hooks/useMessagesQuery";
 import { usePrivateConversationQuery } from "../hooks/usePrivateConversationQuery";
 import { useDocumentVisible } from "../hooks/useDocumentVisible";
+import { useTypingChannel } from "../hooks/useTypingChannel";
+import { useAuthStore } from "@/stores/auth";
 import { useCooldown, type Cooldown } from "@/hooks/useCooldown";
 import { markConversationRead } from "../utils/readState";
 import { ChatPane } from "./ChatPane/ChatPane";
@@ -73,6 +75,8 @@ export const ConversationPane = () => {
   const activeId = convoId && !isEphemeral ? convoId : null;
   const hasUnread = !!conversation?.hasUnread;
   const visible = useDocumentVisible();
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const typingChannel = useTypingChannel(activeId, currentUserId);
 
   useEffect(() => {
     setActiveId(activeId);
@@ -84,6 +88,7 @@ export const ConversationPane = () => {
   }, [activeId, hasUnread, visible, atBottom]);
 
   const applySent = ({ message, conversation: updatedConvo }: StoreMessageResponse["data"]) => {
+    typingChannel.stop();
     upsertMessage(updatedConvo.id, message);
     upsertConvo(updatedConvo);
     if (ephemeralId === updatedConvo.id) setEphemeral(null);
@@ -225,6 +230,8 @@ export const ConversationPane = () => {
     <ChatPane
       conversation={conversation}
       messages={messages}
+      typing={typingChannel.typing}
+      onDraftChange={typingChannel.onDraftChange}
       isLoading={isLoadingMessages}
       hasOlder={messagesQuery.hasNextPage}
       isLoadingOlder={messagesQuery.isFetchingNextPage}

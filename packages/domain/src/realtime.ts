@@ -21,6 +21,7 @@ export type RealtimeTokenResponse = z.infer<typeof RealtimeTokenResponseSchema>;
 export type RealtimeSubscribeResponse = z.infer<typeof RealtimeSubscribeResponseSchema>;
 
 export const userChannel = (userId: string) => `user:${userId}`;
+export const typingChannel = (conversationId: string) => `typing:${conversationId}`;
 
 export const RealtimeEnvelopeSchema = z.object({
   event: z.string(),
@@ -51,12 +52,17 @@ export const UserUpdatedPayloadSchema = z.object({
   user: UserSchema,
 });
 
+export const TypingPayloadSchema = z.object({
+  typing: z.boolean(),
+});
+
 export type RealtimeEnvelope = z.infer<typeof RealtimeEnvelopeSchema>;
 export type MessageEventPayload = z.infer<typeof MessageEventPayloadSchema>;
 export type MessageDeletedPayload = z.infer<typeof MessageDeletedPayloadSchema>;
 export type ConversationCreatedPayload = z.infer<typeof ConversationCreatedPayloadSchema>;
 export type ConversationDeletedPayload = z.infer<typeof ConversationDeletedPayloadSchema>;
 export type UserUpdatedPayload = z.infer<typeof UserUpdatedPayloadSchema>;
+export type TypingPayload = z.infer<typeof TypingPayloadSchema>;
 
 export type RealtimeEventName =
   | "message.created"

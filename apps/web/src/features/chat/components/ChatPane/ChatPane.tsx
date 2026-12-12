@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Avatar, ConfirmDialog, IconButton } from "@chat/ui";
+import { Avatar, ConfirmDialog, IconButton, cn } from "@chat/ui";
 import type { Conversation, Message } from "@chat/domain";
 import { MessageBubble } from "./MessageBubble";
 import { TypingIndicator } from "./TypingIndicator";
@@ -21,6 +21,7 @@ interface ChatPaneProps {
   onLoadOlder?: () => void;
   onBottomVisibleChange?: (visible: boolean) => void;
   onSend: (text: string, file: File | null) => void | Promise<unknown>;
+  onDraftChange?: (text: string) => void;
   uploadProgress?: number | null;
   editingHasAttachment?: boolean;
   onEditMessage?: (msg: Message) => void;
@@ -52,6 +53,7 @@ export const ChatPane = ({
   onLoadOlder,
   onBottomVisibleChange,
   onSend,
+  onDraftChange,
   uploadProgress,
   editingHasAttachment,
   onEditMessage,
@@ -127,8 +129,8 @@ export const ChatPane = ({
     if (!root || !sentinel) return;
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        const visible = !!entry?.isIntersecting;
+      (entries) => {
+        const visible = !!entries[entries.length - 1]?.isIntersecting;
         atBottomRef.current = visible;
         if (visible) setUnseenSince(null);
         onBottomVisibleChangeRef.current?.(visible);
@@ -259,6 +261,7 @@ export const ChatPane = ({
         <Composer
           placeholder={placeholder}
           onSend={onSend}
+          onDraftChange={onDraftChange}
           disabled={sendDisabled}
           allowAttachment
           uploadProgress={uploadProgress}
