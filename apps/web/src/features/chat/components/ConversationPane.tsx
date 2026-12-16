@@ -10,7 +10,9 @@ import { useMessagesStore, selectMessages } from "@/stores/messages";
 import { useMessagesQuery } from "../hooks/useMessagesQuery";
 import { usePrivateConversationQuery } from "../hooks/usePrivateConversationQuery";
 import { useDocumentVisible } from "../hooks/useDocumentVisible";
-import { useTypingChannel } from "../hooks/useTypingChannel";
+import { useTypingSender } from "../hooks/useTypingSender";
+import { selectIsTyping, useTypingStore } from "@/stores/typing";
+import { selectIsOnline, usePresenceStore } from "@/stores/presence";
 import { useAuthStore } from "@/stores/auth";
 import { useCooldown, type Cooldown } from "@/hooks/useCooldown";
 import { markConversationRead } from "../utils/readState";
@@ -76,7 +78,10 @@ export const ConversationPane = () => {
   const hasUnread = !!conversation?.hasUnread;
   const visible = useDocumentVisible();
   const currentUserId = useAuthStore((s) => s.user?.id);
-  const typingChannel = useTypingChannel(activeId, currentUserId);
+  const typingSender = useTypingSender(activeId);
+  const otherUserId = conversation?.participants.find((p) => p.id !== currentUserId)?.id;
+  const otherTyping = useTypingStore(selectIsTyping(activeId, otherUserId));
+  const otherOnline = usePresenceStore(selectIsOnline(activeId, otherUserId));
 
   useEffect(() => {
     setActiveId(activeId);
@@ -88,7 +93,7 @@ export const ConversationPane = () => {
   }, [activeId, hasUnread, visible, atBottom]);
 
   const applySent = ({ message, conversation: updatedConvo }: StoreMessageResponse["data"]) => {
-    typingChannel.stop();
+    typingSender.stop();
     upsertMessage(updatedConvo.id, message);
     upsertConvo(updatedConvo);
     if (ephemeralId === updatedConvo.id) setEphemeral(null);
@@ -230,8 +235,9 @@ export const ConversationPane = () => {
     <ChatPane
       conversation={conversation}
       messages={messages}
-      typing={typingChannel.typing}
-      onDraftChange={typingChannel.onDraftChange}
+      typing={otherTyping}
+      online={otherOnline}
+      onDraftChange={typingSender.onDraftChange}
       isLoading={isLoadingMessages}
       hasOlder={messagesQuery.hasNextPage}
       isLoadingOlder={messagesQuery.isFetchingNextPage}

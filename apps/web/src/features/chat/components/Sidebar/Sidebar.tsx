@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Avatar, Icon } from "@chat/ui";
 import type { Conversation } from "@chat/domain";
 import { useAuthStore } from "@/stores/auth";
+import { useConnectionStore } from "@/stores/connection";
 import { ConversationListItem } from "./ConversationListItem";
 import { SidebarSkeleton } from "./SidebarSkeleton";
 import { LoadError } from "../LoadError";
@@ -47,6 +48,7 @@ export const Sidebar = ({
   onRetry,
 }: SidebarProps) => {
   const user = useAuthStore((s) => s.user);
+  const realtimeConnected = useConnectionStore((s) => s.realtime === "connected");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
   const onLoadMoreRef = useRef(onLoadMore);
@@ -127,7 +129,13 @@ export const Sidebar = ({
         <SidebarSkeleton.Me />
       ) : (
         <button type="button" className="wh-me" onClick={onOpenSettings}>
-          <Avatar name={user?.name ?? "You"} src={user?.avatar?.small} seed={user?.id} size={32} online />
+          <Avatar
+            name={user?.name ?? "You"}
+            src={user?.avatar?.small}
+            seed={user?.id}
+            size={32}
+            online={realtimeConnected}
+          />
           <div className="wh-me-body">
             <div className="wh-me-name">{user?.name ?? "You"}</div>
             <div className="wh-me-status">@{user?.tag ?? "guest"}</div>

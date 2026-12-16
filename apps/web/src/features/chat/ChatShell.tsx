@@ -19,6 +19,7 @@ import { SettingsPanel } from "./components/Settings/SettingsPanel";
 import { useConversationsQuery } from "./hooks/useConversationsQuery";
 import { useCurrentUserQuery } from "./hooks/useCurrentUserQuery";
 import { handleRealtimeEvent } from "./realtime/dispatcher";
+import { registerLiveHandlers } from "./realtime/live";
 import { refetchFailedQueries } from "./utils/refetchFailed";
 
 export const ChatShell = () => {
@@ -87,6 +88,7 @@ export const ChatShell = () => {
   useEffect(() => {
     if (!userId) return;
     const rt = getRealtimeClient();
+    const offLive = registerLiveHandlers(rt, userId);
     const { setRealtime, setOnline } = useConnectionStore.getState();
     const offState = rt.onStateChange((state) => {
       setRealtime(state);
@@ -114,6 +116,7 @@ export const ChatShell = () => {
     });
     return () => {
       offState();
+      offLive();
       unsub();
     };
   }, [userId]);

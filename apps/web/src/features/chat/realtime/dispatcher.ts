@@ -10,6 +10,7 @@ import {
 import { useConversationsStore } from "@/stores/conversations";
 import { useMessagesStore } from "@/stores/messages";
 import { useAuthStore } from "@/stores/auth";
+import { useTypingStore } from "@/stores/typing";
 import { queryClient } from "@/app/query-client";
 import { isReadingLatest, isViewingConversation, markConversationRead } from "../utils/readState";
 import { notifyIncomingMessage } from "../utils/notify";
@@ -38,6 +39,7 @@ export const handleRealtimeEvent = (raw: unknown, ctx: DispatchContext): void =>
 
       const messagesStore = useMessagesStore.getState();
       messagesStore.upsertMessage(convoId, msg);
+      useTypingStore.getState().clearUser(convoId, msg.sender.id);
 
       const convStore = useConversationsStore.getState();
       const existing = convStore.byId[convoId];

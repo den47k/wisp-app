@@ -21,7 +21,9 @@ export type RealtimeTokenResponse = z.infer<typeof RealtimeTokenResponseSchema>;
 export type RealtimeSubscribeResponse = z.infer<typeof RealtimeSubscribeResponseSchema>;
 
 export const userChannel = (userId: string) => `user:${userId}`;
-export const typingChannel = (conversationId: string) => `typing:${conversationId}`;
+export const liveChannel = (conversationId: string) => `live:${conversationId}`;
+export const conversationIdFromLiveChannel = (channel: string): string | null =>
+  channel.startsWith("live:") ? channel.slice("live:".length) || null : null;
 
 export const RealtimeEnvelopeSchema = z.object({
   event: z.string(),

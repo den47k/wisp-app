@@ -15,6 +15,7 @@ interface ChatPaneProps {
   conversation: Conversation;
   messages: Message[];
   typing?: boolean;
+  online?: boolean;
   isLoading?: boolean;
   hasOlder?: boolean;
   isLoadingOlder?: boolean;
@@ -47,6 +48,7 @@ export const ChatPane = ({
   conversation,
   messages,
   typing,
+  online,
   isLoading,
   hasOlder,
   isLoadingOlder,
@@ -178,6 +180,7 @@ export const ChatPane = ({
             src={conversation.avatar?.small}
             seed={conversation.id}
             group={isGroup}
+            online={online}
           />
           <div>
             <div className="wh-chat-name">{title}</div>
