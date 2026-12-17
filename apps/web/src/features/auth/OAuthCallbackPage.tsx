@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
 import { errorMessage } from "@/lib/errors";
 import { deviceName } from "./utils/deviceName";
-import type { Provider } from "./utils/oauth";
+import type { LinkResult, Provider } from "./utils/oauth";
 import { AuthShell } from "./components/AuthShell";
 import { OAuthCallbackLinkForm } from "./components/OAuthCallbackLinkForm";
 import { TwoFactorStep } from "./components/Login/TwoFactorStep";
@@ -21,6 +21,7 @@ const isProvider = (p: string | undefined): p is Provider => p === "google" || p
 export const OAuthCallbackPage = () => {
   const navigate = useNavigate();
   const setSession = useAuthStore((s) => s.setSession);
+  const [linking] = useState(() => useAuthStore.getState().token !== null);
   const params = useParams<{ provider: string }>();
   const [search] = useSearchParams();
 
@@ -40,7 +41,24 @@ export const OAuthCallbackPage = () => {
   useEffect(() => {
     if (firedRef.current) return;
     if (!isProvider(provider)) {
-      setView({ kind: "error", message: "Unknown provider." });
+      if (linking) navigate("/", { replace: true });
+      else setView({ kind: "error", message: "Unknown provider." });
+      return;
+    }
+    if (linking) {
+      firedRef.current = true;
+      const finish = (linkResult: LinkResult) =>
+        navigate("/", { replace: true, state: { settings: "signin", linkResult } });
+      if (errorParam || !code || !state) {
+        finish({ provider, error: "The connection was cancelled." });
+        return;
+      }
+      api.auth
+        .oauthLinkCallback(provider, { code, state })
+        .then(() => finish({ provider }))
+        .catch((e: unknown) =>
+          finish({ provider, error: errorMessage(e, "Couldn't connect the account.") }),
+        );
       return;
     }
     if (errorParam) {
@@ -74,13 +92,15 @@ export const OAuthCallbackPage = () => {
         const msg = errorMessage(e, "OAuth failed");
         setView({ kind: "error", message: msg });
       });
-  }, [provider, code, state, errorParam, navigate, setSession]);
+  }, [provider, code, state, errorParam, navigate, setSession, linking]);
 
   return (
     <AuthShell footerLabel={view.kind === "2fa" ? "Verify" : "OAuth"} stageKey={view.kind}>
       {view.kind === "loading" && (
         <>
-          <h2 className="wh-onb-h wh-onb-h--sm">Signing you in…</h2>
+          <h2 className="wh-onb-h wh-onb-h--sm">
+            {linking ? "Connecting your account…" : "Signing you in…"}
+          </h2>
           <p className="wh-onb-tag wh-onb-tag--sm">One moment.</p>
         </>
       )}

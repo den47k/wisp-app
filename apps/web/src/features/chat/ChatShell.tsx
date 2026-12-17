@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Outlet, useNavigate, useParams } from "react-router";
+import { Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeStore } from "@/stores/theme";
@@ -15,7 +15,8 @@ import { Aurora } from "./components/Aurora";
 import { Sidebar } from "./components/Sidebar/Sidebar";
 import { CommandPalette } from "./components/CommandPalette/CommandPalette";
 import { useCommandPalette } from "./hooks/useCommandPalette";
-import { SettingsPanel } from "./components/Settings/SettingsPanel";
+import { SettingsPanel, type SettingsTab } from "./components/Settings/SettingsPanel";
+import type { LinkResult } from "@/features/auth/utils/oauth";
 import { useConversationsQuery } from "./hooks/useConversationsQuery";
 import { useCurrentUserQuery } from "./hooks/useCurrentUserQuery";
 import { handleRealtimeEvent } from "./realtime/dispatcher";
@@ -38,8 +39,26 @@ export const ChatShell = () => {
   useCurrentUserQuery();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
+  const [linkResult, setLinkResult] = useState<LinkResult | null>(null);
+  const location = useLocation();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const { open: cmdOpen, setOpen: setCmdOpen } = useCommandPalette();
+
+  useEffect(() => {
+    const state = location.state as { settings?: SettingsTab; linkResult?: LinkResult } | null;
+    if (!state?.settings) return;
+    setSettingsTab(state.settings);
+    setLinkResult(state.linkResult ?? null);
+    setSettingsOpen(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state, location.pathname, navigate]);
+
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    setSettingsTab(undefined);
+    setLinkResult(null);
+  };
 
   const logout = useMutation({
     mutationFn: () => api.auth.logout(),
@@ -189,7 +208,9 @@ export const ChatShell = () => {
 
       <SettingsPanel
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        initialTab={settingsTab}
+        linkResult={linkResult}
+        onClose={closeSettings}
         onSignOut={() => setConfirmLogout(true)}
       />
 

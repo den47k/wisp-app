@@ -5,6 +5,7 @@ import {
   MessageResponseSchema,
   OAuthCallbackResponseSchema,
   OAuthConfirmLinkResponseSchema,
+  OAuthIdentityListResponseSchema,
   OAuthRedirectResponseSchema,
   RegisterStartResponseSchema,
   RegisterVerifyEmailResponseSchema,
@@ -12,7 +13,9 @@ import {
   SuggestTagResponseSchema,
   TwoFactorEnableResponseSchema,
   RecoveryCodesResponseSchema,
+  type ChangePasswordRequest,
   type ForgotPasswordRequest,
+  type SetPasswordRequest,
   type LoginRequest,
   type LoginResponse,
   type LoginSuccess,
@@ -20,6 +23,8 @@ import {
   type OAuthCallbackResult,
   type OAuthConfirmLinkRequest,
   type OAuthConfirmLinkResult,
+  type OAuthIdentity,
+  type OAuthProvider,
   type OAuthRedirectResponse,
   type RegisterStartRequest,
   type RegisterStartResponse,
@@ -37,7 +42,7 @@ import {
 } from "@chat/domain";
 import { request, type ApiClient } from "../client";
 
-type Provider = "google" | "github";
+type Provider = OAuthProvider;
 
 export const authEndpoints = (client: ApiClient) => ({
   login: (body: LoginRequest): Promise<LoginResponse> =>
@@ -127,6 +132,18 @@ export const authEndpoints = (client: ApiClient) => ({
       data: body,
     }),
 
+  changePassword: async (body: ChangePasswordRequest): Promise<void> => {
+    await client.put("/auth/password", body);
+  },
+
+  sendSetPasswordCode: async (): Promise<void> => {
+    await client.post("/auth/password/set/code");
+  },
+
+  setPassword: async (body: SetPasswordRequest): Promise<void> => {
+    await client.post("/auth/password/set", body);
+  },
+
   resetPassword: (body: ResetPasswordRequest): Promise<MessageResponse> =>
     request(client, "/auth/password/reset", MessageResponseSchema, {
       method: "POST",
@@ -157,4 +174,27 @@ export const authEndpoints = (client: ApiClient) => ({
       data: body,
       headers: { Authorization: `Bearer ${linkToken}` },
     }),
+
+  oauthLinkRedirect: (provider: Provider): Promise<OAuthRedirectResponse> =>
+    request(client, `/auth/oauth/${provider}/link`, OAuthRedirectResponseSchema, {
+      method: "GET",
+    }),
+
+  oauthLinkCallback: async (
+    provider: Provider,
+    body: { code: string; state: string },
+  ): Promise<void> => {
+    await client.post(`/auth/oauth/${provider}/link/callback`, body);
+  },
+
+  oauthIdentities: async (): Promise<OAuthIdentity[]> => {
+    const res = await request(client, "/auth/oauth/identities", OAuthIdentityListResponseSchema, {
+      method: "GET",
+    });
+    return res.data;
+  },
+
+  oauthUnlink: async (id: string): Promise<void> => {
+    await client.delete(`/auth/oauth/identities/${id}`);
+  },
 });

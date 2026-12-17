@@ -16,6 +16,11 @@ export const formatRelative = (iso: string): string => {
   return `${MONTHS[then.getMonth()]} ${then.getDate()}`;
 };
 
+export const formatDate = (iso: string): string => {
+  const d = new Date(iso);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+};
+
 export const formatTime = (iso: string): string => {
   const d = new Date(iso);
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

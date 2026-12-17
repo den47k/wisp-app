@@ -11,7 +11,7 @@ import { LoadError } from "../LoadError";
 const DEVICES_KEY = ["devices"];
 
 const describe = (d: Device): string => {
-  const parts = [d.browser, d.platform].filter(Boolean);
+  const parts: string[] = [];
   const where = d.lastSeenIp ?? d.ipAddress;
   if (where) parts.push(where);
   if (d.isCurrent) parts.push("Active now");
@@ -22,7 +22,7 @@ const describe = (d: Device): string => {
   return parts.join(" · ");
 };
 
-export const SessionsTab = () => {
+export const Sessions = () => {
   const queryClient = useQueryClient();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -55,10 +55,6 @@ export const SessionsTab = () => {
     meta: { inlineError: true },
     onSuccess: (_res, device) => {
       setPendingRevoke(null);
-      if (device.isCurrent) {
-        clearSession();
-        return;
-      }
       queryClient.setQueryData<Device[]>(DEVICES_KEY, (list) =>
         list?.filter((d) => d.id !== device.id),
       );
@@ -103,26 +99,19 @@ export const SessionsTab = () => {
   );
 
   return (
-    <div>
-      <div className="wh-settings-h-row">
-        <h3 className="wh-settings-h">Sessions</h3>
-      </div>
-      <p className="wh-tfa-lede">
-        Devices that are signed in to your account. Sign out of any you don't recognize.
-      </p>
+    <div className="wh-settings-section">
+      <h4 className="wh-settings-label">Sessions</h4>
 
       {devicesQuery.isPending ? (
         <div aria-busy="true">
           {[0, 1].map((i) => (
-            <div key={i} className="wh-settings-row">
+            <div key={i} className="wh-settings-row wh-session-row">
+              <Skeleton width={32} height={32} radius={9} delay={i * 120} />
               <div className="wh-session-main">
                 <Skeleton width={i ? 120 : 160} height={12} delay={i * 120} />
-                <Skeleton width={i ? 180 : 230} height={9} delay={i * 120 + 60} />
+                <Skeleton width={i ? 110 : 140} height={9} delay={i * 120 + 60} />
               </div>
-              <div className="wh-session-actions">
-                <Skeleton width={28} height={28} radius={8} delay={i * 120 + 90} />
-                <Skeleton width={64} height={28} radius={8} delay={i * 120 + 120} />
-              </div>
+              <Skeleton width={64} height={28} radius={8} delay={i * 120 + 90} />
             </div>
           ))}
         </div>
@@ -135,6 +124,9 @@ export const SessionsTab = () => {
       ) : (
         devices.map((d) => (
           <div key={d.id} className="wh-settings-row wh-session-row">
+            <span className="wh-session-icon">
+              <Icon name={d.clientType === "mobile" ? "smartphone" : "monitor"} size={16} />
+            </span>
             <div className="wh-session-main">
               {renamingId === d.id ? (
                 <>
@@ -155,20 +147,28 @@ export const SessionsTab = () => {
               ) : (
                 <div className="wh-settings-lbl wh-session-name">
                   <span>{d.deviceName}</span>
+                  <button
+                    type="button"
+                    className="wh-session-rename"
+                    aria-label="Rename"
+                    title="Rename"
+                    onClick={() => startRename(d)}
+                  >
+                    <Icon name="edit" size={12} />
+                  </button>
                   {d.isCurrent && <span className="wh-badge-ok">This device</span>}
                 </div>
               )}
               <div className="wh-settings-desc">{describe(d)}</div>
             </div>
-            <div className="wh-session-actions">
-              {renamingId === d.id ? (
-                <>
-                  <IconButton icon="check" label="Save name" onClick={submitRename} />
-                  <IconButton icon="x" label="Cancel" onClick={() => setRenamingId(null)} />
-                </>
-              ) : (
-                <>
-                  <IconButton icon="edit" label="Rename" onClick={() => startRename(d)} />
+            {renamingId === d.id ? (
+              <div className="wh-session-actions">
+                <IconButton icon="check" label="Save name" onClick={submitRename} />
+                <IconButton icon="x" label="Cancel" onClick={() => setRenamingId(null)} />
+              </div>
+            ) : (
+              !d.isCurrent && (
+                <div className="wh-session-actions">
                   <LinkButton
                     tone="danger"
                     onClick={() => {
@@ -178,9 +178,9 @@ export const SessionsTab = () => {
                   >
                     Sign out
                   </LinkButton>
-                </>
-              )}
-            </div>
+                </div>
+              )
+            )}
             {renamingId === d.id && requestErrorMessage(rename.error) && (
               <Alert className="wh-session-alert">{requestErrorMessage(rename.error)}</Alert>
             )}
@@ -190,14 +190,10 @@ export const SessionsTab = () => {
 
       <div className="wh-settings-row">
         <div>
-          <div className="wh-settings-lbl wh-settings-lbl--danger">Sign out of all devices</div>
-          <div className="wh-settings-desc">Including this one. You'll need to sign in again.</div>
+          <div className="wh-settings-lbl wh-settings-lbl--danger">Sign out everywhere</div>
+          <div className="wh-settings-desc">Including this device.</div>
         </div>
-        <LinkButton
-          tone="danger"
-          leading={<Icon name="logout" size={13} />}
-          onClick={() => setConfirmLogoutAll(true)}
-        >
+        <LinkButton tone="danger" onClick={() => setConfirmLogoutAll(true)}>
           Sign out all
         </LinkButton>
       </div>
@@ -207,12 +203,8 @@ export const SessionsTab = () => {
         onClose={() => setPendingRevoke(null)}
         onConfirm={() => pendingRevoke && revoke.mutate(pendingRevoke)}
         error={revoke.isError ? errorMessage(revoke.error) : null}
-        title={pendingRevoke?.isCurrent ? "Sign out of this device?" : "Sign out this device?"}
-        description={
-          pendingRevoke?.isCurrent
-            ? "You'll need to sign in again here."
-            : `"${pendingRevoke?.deviceName ?? ""}" will be signed out and will need to sign in again.`
-        }
+        title="Sign out this device?"
+        description={`"${pendingRevoke?.deviceName ?? ""}" will be signed out and will need to sign in again.`}
         confirmLabel="Sign out"
         pending={revoke.isPending}
         pendingLabel="Signing out…"

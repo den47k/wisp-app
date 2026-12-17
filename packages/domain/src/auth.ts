@@ -102,6 +102,26 @@ export const TwoFactorDisableRequestSchema = z.object({
   password: z.string().min(1, "Enter your password"),
 });
 
+const newPasswordFields = {
+  password: z.string().min(8, "At least 8 characters"),
+  password_confirmation: z.string().min(1, "Repeat the new password"),
+};
+
+const passwordsMatch = (d: { password: string; password_confirmation: string }) =>
+  d.password === d.password_confirmation;
+
+const mismatch = { path: ["password_confirmation"], message: "Passwords do not match" };
+
+export const ChangePasswordRequestSchema = z
+  .object({ current_password: z.string().min(1, "Enter your current password"), ...newPasswordFields })
+  .refine(passwordsMatch, mismatch);
+
+export const NewPasswordFormSchema = z.object(newPasswordFields).refine(passwordsMatch, mismatch);
+
+export const SetPasswordRequestSchema = z
+  .object({ otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"), ...newPasswordFields })
+  .refine(passwordsMatch, mismatch);
+
 export const ForgotPasswordRequestSchema = z.object({
   email: z.string().email(),
 });
@@ -119,6 +139,8 @@ export const ResetPasswordRequestSchema = z
   });
 
 export const MessageResponseSchema = z.object({ message: z.string() });
+
+export const OAuthProviderSchema = z.enum(["google", "github"]);
 
 export const OAuthRedirectResponseSchema = z.object({ url: z.string().url() });
 
@@ -154,6 +176,18 @@ export const OAuthConfirmLinkRequestSchema = z.object({
   device_name: z.string().max(128),
 });
 
+export const OAuthIdentitySchema = z.object({
+  id: z.string().uuid(),
+  provider: OAuthProviderSchema,
+  email: z.string().nullable(),
+  linkedAt: z.string().datetime({ offset: true }),
+  canUnlink: z.boolean(),
+});
+
+export const OAuthIdentityListResponseSchema = z.object({
+  data: z.array(OAuthIdentitySchema),
+});
+
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 export type LoginSuccess = z.infer<typeof LoginSuccessSchema>;
 export type Login2FARequired = z.infer<typeof Login2FARequiredSchema>;
@@ -179,3 +213,8 @@ export type OAuthPendingRegistration = z.infer<typeof OAuthPendingRegistrationSc
 export type OAuthConfirmLinkRequest = z.infer<typeof OAuthConfirmLinkRequestSchema>;
 export type OAuthCallbackResult = z.infer<typeof OAuthCallbackResponseSchema>;
 export type OAuthConfirmLinkResult = z.infer<typeof OAuthConfirmLinkResponseSchema>;
+export type OAuthProvider = z.infer<typeof OAuthProviderSchema>;
+export type OAuthIdentity = z.infer<typeof OAuthIdentitySchema>;
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+export type NewPasswordForm = z.infer<typeof NewPasswordFormSchema>;
+export type SetPasswordRequest = z.infer<typeof SetPasswordRequestSchema>;

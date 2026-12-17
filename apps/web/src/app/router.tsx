@@ -22,6 +22,7 @@ const GuestOnlyRoute = () => {
 };
 
 export const router = createBrowserRouter([
+  { path: "/oauth/callback/:provider", element: <OAuthCallbackPage /> },
   {
     element: <GuestOnlyRoute />,
     children: [
@@ -29,7 +30,6 @@ export const router = createBrowserRouter([
       { path: "/register", element: <RegisterPage /> },
       { path: "/forgot-password", element: <ForgotPasswordPage /> },
       { path: "/reset-password", element: <ResetPasswordPage /> },
-      { path: "/oauth/callback/:provider", element: <OAuthCallbackPage /> },
     ],
   },
   {

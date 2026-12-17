@@ -4,12 +4,17 @@ import { useThemeStore } from "@/stores/theme";
 import { SecurityTab } from "./SecurityTab";
 import { ProfileTab } from "./ProfileTab";
 import { NotificationsTab } from "./NotificationsTab";
-import { SessionsTab } from "./SessionsTab";
+import type { LinkResult } from "@/features/auth/utils/oauth";
+import { SignInTab } from "./SignInTab";
 
-type Tab = "profile" | "appearance" | "notifications" | "privacy" | "security" | "sessions";
+export type SettingsTab = "profile" | "appearance" | "notifications" | "privacy" | "security" | "signin";
+
+type Tab = SettingsTab;
 
 interface SettingsPanelProps {
   open: boolean;
+  initialTab?: SettingsTab;
+  linkResult?: LinkResult | null;
   onClose: () => void;
   onSignOut: () => void;
 }
@@ -19,13 +24,23 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "appearance", label: "Appearance", icon: <Icon name="sparkle" size={14} /> },
   { id: "notifications", label: "Notifications", icon: <Icon name="bell" size={14} /> },
   { id: "privacy", label: "Privacy", icon: <Icon name="eye" size={14} /> },
-  { id: "security", label: "Security", icon: <Icon name="lock" size={14} /> },
-  { id: "sessions", label: "Sessions", icon: <Icon name="key" size={14} /> },
+  { id: "security", label: "Two-factor", icon: <Icon name="shield" size={14} /> },
+  { id: "signin", label: "Sign-in", icon: <Icon name="key" size={14} /> },
 ];
 
-export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) => {
+export const SettingsPanel = ({
+  open,
+  initialTab,
+  linkResult,
+  onClose,
+  onSignOut,
+}: SettingsPanelProps) => {
   const [tab, setTab] = useState<Tab>("profile");
   const { theme, setTheme } = useThemeStore();
+
+  useEffect(() => {
+    if (open && initialTab) setTab(initialTab);
+  }, [open, initialTab]);
 
   useEffect(() => {
     if (!open) return;
@@ -125,7 +140,7 @@ export const SettingsPanel = ({ open, onClose, onSignOut }: SettingsPanelProps) 
 
           {tab === "security" && <SecurityTab />}
 
-          {tab === "sessions" && <SessionsTab />}
+          {tab === "signin" && <SignInTab linkResult={linkResult ?? null} />}
         </div>
       </div>
     </div>

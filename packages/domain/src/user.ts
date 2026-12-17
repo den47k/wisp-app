@@ -19,6 +19,7 @@ export const AuthenticatedUserSchema = UserSchema.extend({
   email: z.string().email(),
   isEmailVerified: z.boolean(),
   twoFactorEnabled: z.boolean(),
+  hasPassword: z.boolean(),
 });
 
 export const AuthenticatedUserResponseSchema = z.object({
