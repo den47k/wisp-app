@@ -50,7 +50,10 @@ export const PaginatedMessagesSchema = z.object({
     .passthrough()
     .optional(),
   meta: z
-    .object({ next_cursor: z.string().nullable().optional() })
+    .object({
+      next_cursor: z.string().nullable().optional(),
+      prev_cursor: z.string().nullable().optional(),
+    })
     .passthrough()
     .optional(),
 });

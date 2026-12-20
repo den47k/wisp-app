@@ -1,4 +1,4 @@
-import { Badge, Icon } from "@chat/ui";
+import { Badge, Icon, cn } from "@chat/ui";
 
 interface NewMessagesPillProps {
   count: number;
@@ -8,12 +8,16 @@ interface NewMessagesPillProps {
 export const NewMessagesPill = ({ count, onClick }: NewMessagesPillProps) => (
   <button
     type="button"
-    className="wh-new-msgs"
+    className={cn("wh-new-msgs", count === 0 && "wh-new-msgs--plain")}
     onClick={onClick}
-    aria-label={`${count} new ${count === 1 ? "message" : "messages"}, jump to latest`}
+    aria-label={
+      count > 0
+        ? `${count} new ${count === 1 ? "message" : "messages"}, jump to latest`
+        : "Jump to latest"
+    }
   >
-    <Badge>{count > 99 ? "99+" : count}</Badge>
-    <span>New {count === 1 ? "message" : "messages"}</span>
+    {count > 0 && <Badge>{count > 99 ? "99+" : count}</Badge>}
+    <span>{count > 0 ? `New ${count === 1 ? "message" : "messages"}` : "Jump to latest"}</span>
     <Icon name="arrowDown" size={13} />
   </button>
 );

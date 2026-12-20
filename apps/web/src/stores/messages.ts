@@ -7,10 +7,19 @@ interface MessagesState {
   byConversation: Record<string, Message[]>;
   byId: Record<string, Message>;
   nextCursorByConversation: Record<string, string | null>;
+  newerCursorByConversation: Record<string, string | null>;
+  anchorByConversation: Record<string, string>;
   statusByConversation: Record<string, MessagesStatus>;
   setStatus: (conversationId: string, status: MessagesStatus) => void;
-  setMessages: (conversationId: string, list: Message[], nextCursor: string | null) => void;
+  setMessages: (
+    conversationId: string,
+    list: Message[],
+    nextCursor: string | null,
+    newerCursor: string | null,
+  ) => void;
   prependOlder: (conversationId: string, list: Message[], nextCursor: string | null) => void;
+  appendNewer: (conversationId: string, list: Message[], newerCursor: string | null) => void;
+  setAnchor: (conversationId: string, messageId: string | null) => void;
   upsertMessage: (conversationId: string, msg: Message) => void;
   removeMessage: (conversationId: string, messageId: string) => void;
   clearConversation: (conversationId: string) => void;
@@ -49,45 +58,63 @@ const patchReplies = (
   });
 };
 
+const mergeInto = (s: MessagesState, conversationId: string, list: Message[]) => {
+  const existing = s.byConversation[conversationId] ?? [];
+  const seen = new Set(existing.map((m) => m.id));
+  const fresh = list.filter((m) => !seen.has(m.id));
+  const byId: Record<string, Message> = { ...s.byId };
+  for (const m of fresh) byId[m.id] = m;
+  return {
+    byConversation: { ...s.byConversation, [conversationId]: sortByCreatedAsc([...existing, ...fresh]) },
+    byId,
+  };
+};
+
 export const useMessagesStore = create<MessagesState>((set) => ({
   byConversation: {},
   byId: {},
   nextCursorByConversation: {},
+  newerCursorByConversation: {},
+  anchorByConversation: {},
   statusByConversation: {},
   setStatus: (conversationId, status) =>
     set((s) => ({
       statusByConversation: { ...s.statusByConversation, [conversationId]: status },
     })),
-  setMessages: (conversationId, list, nextCursor) =>
+  setMessages: (conversationId, list, nextCursor, newerCursor) =>
     set((s) => {
       const sorted = sortByCreatedAsc(list);
       const byIdAdd: Record<string, Message> = { ...s.byId };
+      for (const m of s.byConversation[conversationId] ?? []) delete byIdAdd[m.id];
       for (const m of sorted) byIdAdd[m.id] = m;
       return {
         byConversation: { ...s.byConversation, [conversationId]: sorted },
         nextCursorByConversation: { ...s.nextCursorByConversation, [conversationId]: nextCursor },
+        newerCursorByConversation: { ...s.newerCursorByConversation, [conversationId]: newerCursor },
         statusByConversation: { ...s.statusByConversation, [conversationId]: "ready" },
         byId: byIdAdd,
       };
     }),
   prependOlder: (conversationId, list, nextCursor) =>
+    set((s) => ({
+      ...mergeInto(s, conversationId, list),
+      nextCursorByConversation: { ...s.nextCursorByConversation, [conversationId]: nextCursor },
+    })),
+  appendNewer: (conversationId, list, newerCursor) =>
+    set((s) => ({
+      ...mergeInto(s, conversationId, list),
+      newerCursorByConversation: { ...s.newerCursorByConversation, [conversationId]: newerCursor },
+    })),
+  setAnchor: (conversationId, messageId) =>
     set((s) => {
-      const existing = s.byConversation[conversationId] ?? [];
-      const seen = new Set(existing.map((m) => m.id));
-      const fresh = list.filter((m) => !seen.has(m.id));
-      const merged = sortByCreatedAsc([...fresh, ...existing]);
-      const byIdAdd: Record<string, Message> = { ...s.byId };
-      for (const m of fresh) byIdAdd[m.id] = m;
-      return {
-        byConversation: { ...s.byConversation, [conversationId]: merged },
-        nextCursorByConversation: { ...s.nextCursorByConversation, [conversationId]: nextCursor },
-        byId: byIdAdd,
-      };
+      const { [conversationId]: _prev, ...rest } = s.anchorByConversation;
+      return { anchorByConversation: messageId ? { ...rest, [conversationId]: messageId } : rest };
     }),
   upsertMessage: (conversationId, msg) =>
     set((s) => {
       const existing = s.byConversation[conversationId] ?? [];
       const exists = existing.some((m) => m.id === msg.id);
+      if (!exists && s.newerCursorByConversation[conversationId]) return s;
       const byId = { ...s.byId, [msg.id]: msg };
       const merged = exists
         ? patchReplies(
@@ -124,8 +151,17 @@ export const useMessagesStore = create<MessagesState>((set) => ({
       for (const m of s.byConversation[conversationId] ?? []) delete byIdNext[m.id];
       const { [conversationId]: _list, ...byConversation } = s.byConversation;
       const { [conversationId]: _cursor, ...nextCursorByConversation } = s.nextCursorByConversation;
+      const { [conversationId]: _newer, ...newerCursorByConversation } = s.newerCursorByConversation;
+      const { [conversationId]: _anchor, ...anchorByConversation } = s.anchorByConversation;
       const { [conversationId]: _status, ...statusByConversation } = s.statusByConversation;
-      return { byConversation, nextCursorByConversation, statusByConversation, byId: byIdNext };
+      return {
+        byConversation,
+        nextCursorByConversation,
+        newerCursorByConversation,
+        anchorByConversation,
+        statusByConversation,
+        byId: byIdNext,
+      };
     }),
   applyUserUpdate: (user) =>
     set((s) => {
@@ -156,6 +192,8 @@ export const useMessagesStore = create<MessagesState>((set) => ({
       byConversation: {},
       byId: {},
       nextCursorByConversation: {},
+      newerCursorByConversation: {},
+      anchorByConversation: {},
       statusByConversation: {},
     }),
 }));
@@ -174,3 +212,13 @@ export const selectMessagesStatus =
     if (!conversationId) return "idle";
     return s.statusByConversation[conversationId] ?? "idle";
   };
+
+export const selectAnchor =
+  (conversationId: string | null | undefined) =>
+  (s: MessagesState): string | null =>
+    conversationId ? (s.anchorByConversation[conversationId] ?? null) : null;
+
+export const selectHasNewer =
+  (conversationId: string | null | undefined) =>
+  (s: MessagesState): boolean =>
+    !!conversationId && !!s.newerCursorByConversation[conversationId];

@@ -9,6 +9,7 @@ import { ChatPaneSkeleton, OlderMessagesSkeleton } from "./ChatPaneSkeleton";
 import { formatDay, isSameDay } from "../../utils/time";
 import { useAuthStore } from "@/stores/auth";
 import { LoadError } from "../LoadError";
+import type { MessageFlash } from "../../hooks/useJumpToMessage";
 
 
 interface ChatPaneProps {
@@ -20,6 +21,16 @@ interface ChatPaneProps {
   hasOlder?: boolean;
   isLoadingOlder?: boolean;
   onLoadOlder?: () => void;
+  hasNewer?: boolean;
+  isLoadingNewer?: boolean;
+  newerError?: boolean;
+  onLoadNewer?: () => void;
+  flash?: MessageFlash | null;
+  latestKey?: number;
+  settling?: boolean;
+  onSettled?: () => void;
+  onJumpTo?: (messageId: string) => void;
+  onJumpToLatest?: () => void;
   onBottomVisibleChange?: (visible: boolean) => void;
   onSend: (text: string, file: File | null) => void | Promise<unknown>;
   onDraftChange?: (text: string) => void;
@@ -56,6 +67,16 @@ export const ChatPane = ({
   hasOlder,
   isLoadingOlder,
   onLoadOlder,
+  hasNewer = false,
+  isLoadingNewer,
+  newerError,
+  onLoadNewer,
+  flash,
+  latestKey = 0,
+  settling = false,
+  onSettled,
+  onJumpTo,
+  onJumpToLatest,
   onBottomVisibleChange,
   onSend,
   onDraftChange,
@@ -85,21 +106,27 @@ export const ChatPane = ({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const topSentinelRef = useRef<HTMLDivElement | null>(null);
   const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
+  const threadRef = useRef<HTMLDivElement | null>(null);
   const atBottomRef = useRef(true);
   const lastMessageIdRef = useRef<string | undefined>(undefined);
   const currentUserId = useAuthStore((s) => s.user?.id);
   const onLoadOlderRef = useRef(onLoadOlder);
+  const onLoadNewerRef = useRef(onLoadNewer);
+  const onSettledRef = useRef(onSettled);
+  const hasNewerRef = useRef(hasNewer);
   const onBottomVisibleChangeRef = useRef(onBottomVisibleChange);
   const [unseenSince, setUnseenSince] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Message | null>(null);
   const [confirmDeleteConversation, setConfirmDeleteConversation] = useState(false);
-  const [flashId, setFlashId] = useState<string | null>(null);
   const isGroup = conversation.type === "group";
   const title = conversation.title ?? "Conversation";
   const editing = editingId != null;
 
   useEffect(() => {
     onLoadOlderRef.current = onLoadOlder;
+    onLoadNewerRef.current = onLoadNewer;
+    onSettledRef.current = onSettled;
+    hasNewerRef.current = hasNewer;
     onBottomVisibleChangeRef.current = onBottomVisibleChange;
   });
 
@@ -107,23 +134,50 @@ export const ChatPane = ({
     setPendingDelete(null);
     setConfirmDeleteConversation(false);
     setUnseenSince(null);
-    setFlashId(null);
     atBottomRef.current = true;
   }, [conversation.id]);
 
   useEffect(() => {
-    if (!flashId) return;
-    const id = setTimeout(() => setFlashId(null), 1600);
-    return () => clearTimeout(id);
-  }, [flashId]);
+    if (!flash) return;
+    const el = scrollRef.current?.querySelector(`[data-message-id="${flash.id}"]`);
+    el?.scrollIntoView({ block: "center", behavior: flash.smooth ? "smooth" : "auto" });
+  }, [flash?.n]);
 
-  const jumpTo = (messageId: string) => {
-    const el = scrollRef.current?.querySelector(`[data-message-id="${messageId}"]`);
-    if (!el) return;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
-    setFlashId(null);
-    requestAnimationFrame(() => setFlashId(messageId));
-  };
+  const settleId = settling ? flash?.id : undefined;
+
+  useEffect(() => {
+    const root = scrollRef.current;
+    const thread = threadRef.current;
+    if (!settleId || !root || !thread) return;
+
+    const target = () => root.querySelector(`[data-message-id="${settleId}"]`);
+    const stop = () => onSettledRef.current?.();
+    if (!target()) {
+      stop();
+      return;
+    }
+    const recenter = () => target()?.scrollIntoView({ block: "center", behavior: "auto" });
+
+    const resize = new ResizeObserver(recenter);
+    resize.observe(thread);
+    const timer = setTimeout(stop, 1000);
+    root.addEventListener("wheel", stop, { passive: true });
+    root.addEventListener("touchstart", stop, { passive: true });
+    root.addEventListener("pointerdown", stop);
+    root.addEventListener("keydown", stop);
+    return () => {
+      resize.disconnect();
+      clearTimeout(timer);
+      root.removeEventListener("wheel", stop);
+      root.removeEventListener("touchstart", stop);
+      root.removeEventListener("pointerdown", stop);
+      root.removeEventListener("keydown", stop);
+    };
+  }, [settleId]);
+
+  useEffect(() => {
+    if (latestKey > 0 && scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [latestKey]);
 
   const confirmDelete = () => {
     if (!pendingDelete) return;
@@ -137,7 +191,11 @@ export const ChatPane = ({
 
   useLayoutEffect(() => {
     const last = messages[messages.length - 1];
-    const appended = lastMessageIdRef.current !== undefined && last?.id !== lastMessageIdRef.current;
+    const prevLastId = lastMessageIdRef.current;
+    const appended =
+      prevLastId !== undefined &&
+      last?.id !== prevLastId &&
+      messages[messages.length - 2]?.id === prevLastId;
     lastMessageIdRef.current = last?.id;
     if (!appended || !last) return;
     if (last.sender?.id === currentUserId) {
@@ -154,7 +212,7 @@ export const ChatPane = ({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = !!entries[entries.length - 1]?.isIntersecting;
+        const visible = !!entries[entries.length - 1]?.isIntersecting && !hasNewerRef.current;
         atBottomRef.current = visible;
         if (visible) setUnseenSince(null);
         onBottomVisibleChangeRef.current?.(visible);
@@ -163,20 +221,36 @@ export const ChatPane = ({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [isLoading, conversation.id]);
+  }, [isLoading, conversation.id, hasNewer]);
+
+  useEffect(() => {
+    const root = scrollRef.current;
+    const sentinel = bottomSentinelRef.current;
+    if (!root || !sentinel || !hasNewer || isLoadingNewer || newerError || settling) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) onLoadNewerRef.current?.();
+      },
+      { root, rootMargin: "0px 0px 200px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasNewer, isLoadingNewer, newerError, messages.length, isLoading, settling]);
 
   const newCount = unseenSince
     ? messages.filter((m) => m.createdAt >= unseenSince && m.sender?.id !== currentUserId).length
     : 0;
 
   const jumpToLatest = () => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    if (hasNewer) onJumpToLatest?.();
+    else scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   useEffect(() => {
     const root = scrollRef.current;
     const sentinel = topSentinelRef.current;
-    if (!root || !sentinel || !hasOlder || isLoadingOlder || olderError) return;
+    if (!root || !sentinel || !hasOlder || isLoadingOlder || olderError || settling) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -186,7 +260,7 @@ export const ChatPane = ({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasOlder, isLoadingOlder, olderError, messages.length, isLoading]);
+  }, [hasOlder, isLoadingOlder, olderError, messages.length, isLoading, settling]);
 
   const placeholder = editing
     ? "Edit message…"
@@ -234,7 +308,7 @@ export const ChatPane = ({
             {loadError != null && messages.length === 0 && (
               <LoadError title="Couldn't load messages" error={loadError} onRetry={onRetryLoad} />
             )}
-            <div className="wh-chat-thread">
+            <div className="wh-chat-thread" ref={threadRef}>
               <div ref={topSentinelRef} aria-hidden="true" />
               {isLoadingOlder && <OlderMessagesSkeleton />}
               {olderError && (
@@ -257,20 +331,24 @@ export const ChatPane = ({
                       prev={startsDay ? undefined : prev}
                       next={endsDay ? undefined : next}
                       conversation={conversation}
-                      flash={flashId === m.id}
+                      flash={flash?.id === m.id}
                       onEdit={onEditMessage}
                       onDelete={setPendingDelete}
                       onReply={onReply}
-                      onJumpTo={jumpTo}
+                      onJumpTo={onJumpTo}
                     />
                   </Fragment>
                 );
               })}
-              {typing && <TypingIndicator conversation={conversation} />}
+              {isLoadingNewer && <OlderMessagesSkeleton />}
+              {newerError && (
+                <LoadError compact title="Couldn't load newer messages" onRetry={onLoadNewer} />
+              )}
+              {typing && !hasNewer && <TypingIndicator conversation={conversation} />}
               <div ref={bottomSentinelRef} aria-hidden="true" />
             </div>
           </div>
-          {newCount > 0 && <NewMessagesPill count={newCount} onClick={jumpToLatest} />}
+          {(newCount > 0 || hasNewer) && <NewMessagesPill count={newCount} onClick={jumpToLatest} />}
         </div>
       )}
 

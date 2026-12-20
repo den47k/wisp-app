@@ -6,8 +6,9 @@ import { api } from "@/lib/api";
 import { errorMessage, isNotFound, isRateLimited, rateLimitMessage } from "@/lib/errors";
 import { dismissToast, pushToast, toastError } from "@/stores/toasts";
 import { useConversationsStore, selectByIdentifier } from "@/stores/conversations";
-import { useMessagesStore, selectMessages } from "@/stores/messages";
+import { useMessagesStore, selectAnchor, selectHasNewer, selectMessages } from "@/stores/messages";
 import { useMessagesQuery } from "../hooks/useMessagesQuery";
+import { useJumpToMessage } from "../hooks/useJumpToMessage";
 import { usePrivateConversationQuery } from "../hooks/usePrivateConversationQuery";
 import { useDocumentVisible } from "../hooks/useDocumentVisible";
 import { useTypingSender } from "../hooks/useTypingSender";
@@ -65,7 +66,10 @@ export const ConversationPane = () => {
   const convoId = conversation?.id ?? null;
   const isEphemeral = convoId != null && convoId === ephemeralId && !byId[convoId];
 
-  const messagesQuery = useMessagesQuery(isEphemeral ? null : convoId);
+  const anchorId = useMessagesStore(selectAnchor(isEphemeral ? null : convoId));
+  const hasNewer = useMessagesStore(selectHasNewer(isEphemeral ? null : convoId));
+  const messagesQuery = useMessagesQuery(isEphemeral ? null : convoId, anchorId);
+  const jump = useJumpToMessage(isEphemeral ? null : convoId, messages, messagesQuery);
   const isLoadingMessages =
     !isEphemeral && !!convoId && messagesQuery.isPending && messages.length === 0;
 
@@ -106,6 +110,7 @@ export const ConversationPane = () => {
   ) => {
     typingSender.stop();
     if (parentId) setReplyingToId((id) => (id === parentId ? null : id));
+    if (useMessagesStore.getState().newerCursorByConversation[updatedConvo.id]) jump.jumpToLatest();
     upsertMessage(updatedConvo.id, message);
     upsertConvo(updatedConvo);
     if (ephemeralId === updatedConvo.id) setEphemeral(null);
@@ -216,6 +221,12 @@ export const ConversationPane = () => {
     }
   };
 
+  const loadNewer = () => {
+    if (messagesQuery.hasPreviousPage && !messagesQuery.isFetchingPreviousPage) {
+      void messagesQuery.fetchPreviousPage();
+    }
+  };
+
   const handleSend = (text: string, file: File | null) => {
     const parentId = replyingToId ?? undefined;
     if (file) return sendAttachmentMutation.mutateAsync({ file, caption: text, parentId });
@@ -261,6 +272,16 @@ export const ConversationPane = () => {
       hasOlder={messagesQuery.hasNextPage}
       isLoadingOlder={messagesQuery.isFetchingNextPage}
       onLoadOlder={loadOlder}
+      hasNewer={hasNewer}
+      isLoadingNewer={messagesQuery.isFetchingPreviousPage}
+      newerError={messagesQuery.isFetchPreviousPageError}
+      onLoadNewer={loadNewer}
+      flash={jump.flash}
+      latestKey={jump.latestKey}
+      settling={jump.settling}
+      onSettled={jump.onSettled}
+      onJumpTo={jump.jumpTo}
+      onJumpToLatest={jump.jumpToLatest}
       onBottomVisibleChange={setActiveAtBottom}
       onSend={handleSend}
       onEditMessage={handleEditMessage}
@@ -287,7 +308,11 @@ export const ConversationPane = () => {
       }
       onCloseDeleteConversation={deleteConversationMutation.reset}
       loadError={
-        messagesQuery.isError && !messagesQuery.isFetchNextPageError ? messagesQuery.error : null
+        messagesQuery.isError &&
+        !messagesQuery.isFetchNextPageError &&
+        !messagesQuery.isFetchPreviousPageError
+          ? messagesQuery.error
+          : null
       }
       olderError={messagesQuery.isFetchNextPageError}
       onRetryLoad={() => void messagesQuery.refetch()}

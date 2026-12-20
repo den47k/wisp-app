@@ -23,6 +23,7 @@ export interface ConversationsPage {
 export interface MessagesPage {
   items: Message[];
   nextCursor: string | null;
+  prevCursor: string | null;
 }
 
 const extractCursor = (links?: { next?: string | null } | undefined): string | null => {
@@ -80,7 +81,7 @@ export const conversationEndpoints = (client: ApiClient) => ({
 
   listMessages: async (
     id: string,
-    params?: { cursor?: string; limit?: number },
+    params?: { cursor?: string; around?: string; limit?: number },
   ): Promise<MessagesPage> => {
     const res = await request(
       client,
@@ -89,7 +90,7 @@ export const conversationEndpoints = (client: ApiClient) => ({
       { method: "GET", params },
     );
     const nextCursor = res.meta?.next_cursor ?? extractCursor(res.links) ?? null;
-    return { items: res.data, nextCursor };
+    return { items: res.data, nextCursor, prevCursor: res.meta?.prev_cursor ?? null };
   },
 
   sendMessage: async (
