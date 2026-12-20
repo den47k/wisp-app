@@ -39,7 +39,8 @@ export const ResetPasswordPage = () => {
       }
       if (e instanceof ApiValidationError) {
         for (const [field, msgs] of Object.entries(e.errors)) {
-          setError(field as keyof ResetPasswordRequest, { message: msgs[0] ?? "Invalid" });
+          const visible = field === "password" || field === "password_confirmation";
+          setError(visible ? field : "root", { message: msgs[0] ?? "Invalid" });
         }
         return;
       }
