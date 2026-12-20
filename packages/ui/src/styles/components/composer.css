@@ -18,6 +18,16 @@
     resize: none; font-size: 14px; line-height: 1.5;
     padding: 8px 4px; min-height: 24px; max-height: 140px;
   }
+  .wh-composer-reply {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 8px; padding: 4px 4px 4px 10px;
+    color: var(--wh-text-soft);
+  }
+  .wh-composer-reply .wh-reply-quote {
+    flex: 1; max-width: none; margin: 0;
+    color: var(--wh-text);
+    background: var(--wh-surface-solid);
+  }
   .wh-composer-attach { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   .wh-file-chip {
     display: flex; align-items: center; gap: 10px;

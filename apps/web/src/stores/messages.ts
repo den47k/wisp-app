@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Message, User } from "@chat/domain";
+import type { Message, MessagePreview, User } from "@chat/domain";
 
 export type MessagesStatus = "idle" | "loading" | "ready" | "error";
 
@@ -26,6 +26,28 @@ const sortByCreatedAsc = (items: Message[]) =>
     if (a.id > b.id) return 1;
     return 0;
   });
+
+const toPreview = (m: Message): MessagePreview => ({
+  id: m.id,
+  content: m.content,
+  sender: m.sender,
+  attachment: m.attachment,
+});
+
+const patchReplies = (
+  list: Message[],
+  byId: Record<string, Message>,
+  parentId: string,
+  replyTo: MessagePreview | null,
+) => {
+  if (!list.some((m) => m.parentId === parentId)) return list;
+  return list.map((m) => {
+    if (m.parentId !== parentId) return m;
+    const next = { ...m, replyTo };
+    byId[m.id] = next;
+    return next;
+  });
+};
 
 export const useMessagesStore = create<MessagesState>((set) => ({
   byConversation: {},
@@ -66,20 +88,31 @@ export const useMessagesStore = create<MessagesState>((set) => ({
     set((s) => {
       const existing = s.byConversation[conversationId] ?? [];
       const exists = existing.some((m) => m.id === msg.id);
+      const byId = { ...s.byId, [msg.id]: msg };
       const merged = exists
-        ? existing.map((m) => (m.id === msg.id ? msg : m))
+        ? patchReplies(
+            existing.map((m) => (m.id === msg.id ? msg : m)),
+            byId,
+            msg.id,
+            toPreview(msg),
+          )
         : sortByCreatedAsc([...existing, msg]);
       return {
         byConversation: { ...s.byConversation, [conversationId]: merged },
-        byId: { ...s.byId, [msg.id]: msg },
+        byId,
       };
     }),
   removeMessage: (conversationId, messageId) =>
     set((s) => {
       const existing = s.byConversation[conversationId] ?? [];
-      const next = existing.filter((m) => m.id !== messageId);
       const byIdNext = { ...s.byId };
       delete byIdNext[messageId];
+      const next = patchReplies(
+        existing.filter((m) => m.id !== messageId),
+        byIdNext,
+        messageId,
+        null,
+      );
       return {
         byConversation: { ...s.byConversation, [conversationId]: next },
         byId: byIdNext,
@@ -97,10 +130,19 @@ export const useMessagesStore = create<MessagesState>((set) => ({
   applyUserUpdate: (user) =>
     set((s) => {
       let changed = false;
-      const withSender = (m: Message) => (m.sender.id === user.id ? { ...m, sender: user } : m);
+      const touches = (m: Message) => m.sender.id === user.id || m.replyTo?.sender.id === user.id;
+      const withSender = (m: Message): Message => {
+        if (!touches(m)) return m;
+        return {
+          ...m,
+          sender: m.sender.id === user.id ? user : m.sender,
+          replyTo:
+            m.replyTo && m.replyTo.sender.id === user.id ? { ...m.replyTo, sender: user } : m.replyTo,
+        };
+      };
       const byConversation: Record<string, Message[]> = {};
       for (const [id, list] of Object.entries(s.byConversation)) {
-        const touched = list.some((m) => m.sender.id === user.id);
+        const touched = list.some(touches);
         byConversation[id] = touched ? list.map(withSender) : list;
         if (touched) changed = true;
       }

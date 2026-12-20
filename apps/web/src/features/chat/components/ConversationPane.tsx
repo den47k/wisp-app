@@ -44,6 +44,7 @@ export const ConversationPane = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [editingDraft, setEditingDraft] = useState("");
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [sendRetryKey, setSendRetryKey] = useState(0);
   const sendToastRef = useRef<string | null>(null);
 
@@ -71,8 +72,15 @@ export const ConversationPane = () => {
   useEffect(() => {
     setEditingId(null);
     setEditingDraft("");
+    setReplyingToId(null);
     clearSendToast();
   }, [convoId]);
+
+  const replyingTo = replyingToId ? (messages.find((m) => m.id === replyingToId) ?? null) : null;
+
+  useEffect(() => {
+    if (replyingToId && !replyingTo) setReplyingToId(null);
+  }, [replyingToId, replyingTo]);
 
   const activeId = convoId && !isEphemeral ? convoId : null;
   const hasUnread = !!conversation?.hasUnread;
@@ -92,8 +100,12 @@ export const ConversationPane = () => {
     if (activeId && hasUnread && visible && atBottom) markConversationRead(activeId);
   }, [activeId, hasUnread, visible, atBottom]);
 
-  const applySent = ({ message, conversation: updatedConvo }: StoreMessageResponse["data"]) => {
+  const applySent = (
+    { message, conversation: updatedConvo }: StoreMessageResponse["data"],
+    { parentId }: { parentId?: string },
+  ) => {
     typingSender.stop();
+    if (parentId) setReplyingToId((id) => (id === parentId ? null : id));
     upsertMessage(updatedConvo.id, message);
     upsertConvo(updatedConvo);
     if (ephemeralId === updatedConvo.id) setEphemeral(null);
@@ -114,8 +126,8 @@ export const ConversationPane = () => {
   };
 
   const sendMessageMutation = useMutation({
-    mutationFn: (content: string) =>
-      api.conversations.sendMessage(convoId as string, { content }),
+    mutationFn: ({ content, parentId }: { content: string; parentId?: string }) =>
+      api.conversations.sendMessage(convoId as string, { content, parent_id: parentId }),
     meta: { inlineError: true },
     onMutate: clearSendToast,
     onSuccess: applySent,
@@ -123,8 +135,8 @@ export const ConversationPane = () => {
   });
 
   const sendAttachmentMutation = useMutation({
-    mutationFn: ({ file, caption }: { file: File; caption: string }) =>
-      api.conversations.sendAttachment(convoId as string, file, caption, setUploadProgress),
+    mutationFn: ({ file, caption, parentId }: { file: File; caption: string; parentId?: string }) =>
+      api.conversations.sendAttachment(convoId as string, file, caption, setUploadProgress, parentId),
     meta: { inlineError: true },
     onMutate: () => {
       clearSendToast();
@@ -205,13 +217,15 @@ export const ConversationPane = () => {
   };
 
   const handleSend = (text: string, file: File | null) => {
-    if (file) return sendAttachmentMutation.mutateAsync({ file, caption: text });
-    return sendMessageMutation.mutateAsync(text);
+    const parentId = replyingToId ?? undefined;
+    if (file) return sendAttachmentMutation.mutateAsync({ file, caption: text, parentId });
+    return sendMessageMutation.mutateAsync({ content: text, parentId });
   };
 
   const editingMessage = editingId ? messages.find((m) => m.id === editingId) : undefined;
 
   const handleEditMessage = (msg: Message) => {
+    setReplyingToId(null);
     setEditingId(msg.id);
     setEditingDraft(msg.content ?? "");
   };
@@ -231,6 +245,11 @@ export const ConversationPane = () => {
     setEditingDraft("");
   };
 
+  const handleReply = (msg: Message) => {
+    handleCancelEdit();
+    setReplyingToId(msg.id);
+  };
+
   return (
     <ChatPane
       conversation={conversation}
@@ -246,6 +265,9 @@ export const ConversationPane = () => {
       onSend={handleSend}
       onEditMessage={handleEditMessage}
       onDeleteMessage={handleDeleteMessage}
+      replyingTo={replyingTo}
+      onReply={handleReply}
+      onCancelReply={() => setReplyingToId(null)}
       sendDisabled={
         sendMessageMutation.isPending ||
         sendAttachmentMutation.isPending ||

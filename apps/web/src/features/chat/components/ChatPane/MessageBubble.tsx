@@ -5,14 +5,18 @@ import { useAuthStore } from "@/stores/auth";
 import { formatTime } from "../../utils/time";
 import { MessageActions, type MessageAction } from "./MessageActions";
 import { MessageAttachment } from "./MessageAttachment";
+import { ReplyQuote } from "./ReplyQuote";
 
 interface Props {
   message: Message;
   prev?: Message;
   next?: Message;
   conversation: Conversation;
+  flash?: boolean;
   onEdit?: (msg: Message) => void;
   onDelete?: (msg: Message) => void;
+  onReply?: (msg: Message) => void;
+  onJumpTo?: (messageId: string) => void;
 }
 
 const sameSender = (a?: Message, b?: Message) => !!a && !!b && a.sender?.id === b.sender?.id;
@@ -22,8 +26,11 @@ export const MessageBubble = ({
   prev,
   next,
   conversation: convo,
+  flash,
   onEdit,
   onDelete,
+  onReply,
+  onJumpTo,
 }: Props) => {
   const currentUserId = useAuthStore((s) => s.user?.id);
   const isMe = !!currentUserId && m.sender?.id === currentUserId;
@@ -54,7 +61,7 @@ export const MessageBubble = ({
         onDelete?.(m);
         break;
       case "reply":
-        console.log("Not implemented")
+        onReply?.(m);
         break;
     }
   };
@@ -66,7 +73,9 @@ export const MessageBubble = ({
         isMe ? "wh-msg--me" : "wh-msg--them",
         groupWithNext && "wh-msg--grouped",
         anchor && "wh-msg--menu-open",
+        flash && "wh-msg--flash",
       )}
+      data-message-id={m.id}
     >
       {!isMe && (
         <div className="wh-msg-avatar">
@@ -92,6 +101,12 @@ export const MessageBubble = ({
               m.attachment && "wh-bubble--attachment",
             )}
           >
+            {m.parentId && (
+              <ReplyQuote
+                preview={m.replyTo ?? null}
+                onClick={m.replyTo ? () => onJumpTo?.(m.parentId as string) : undefined}
+              />
+            )}
             {m.attachment && <MessageAttachment attachment={m.attachment} />}
             {m.content && <span className="wh-bubble-text">{m.content}</span>}
           </div>

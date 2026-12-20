@@ -27,6 +27,9 @@ interface ChatPaneProps {
   editingHasAttachment?: boolean;
   onEditMessage?: (msg: Message) => void;
   onDeleteMessage?: (msg: Message) => void;
+  replyingTo?: Message | null;
+  onReply?: (msg: Message) => void;
+  onCancelReply?: () => void;
   sendDisabled?: boolean;
   editingId?: string | null;
   editingDraft?: string;
@@ -60,6 +63,9 @@ export const ChatPane = ({
   editingHasAttachment,
   onEditMessage,
   onDeleteMessage,
+  replyingTo,
+  onReply,
+  onCancelReply,
   sendDisabled,
   editingId,
   editingDraft,
@@ -87,6 +93,7 @@ export const ChatPane = ({
   const [unseenSince, setUnseenSince] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Message | null>(null);
   const [confirmDeleteConversation, setConfirmDeleteConversation] = useState(false);
+  const [flashId, setFlashId] = useState<string | null>(null);
   const isGroup = conversation.type === "group";
   const title = conversation.title ?? "Conversation";
   const editing = editingId != null;
@@ -100,8 +107,23 @@ export const ChatPane = ({
     setPendingDelete(null);
     setConfirmDeleteConversation(false);
     setUnseenSince(null);
+    setFlashId(null);
     atBottomRef.current = true;
   }, [conversation.id]);
+
+  useEffect(() => {
+    if (!flashId) return;
+    const id = setTimeout(() => setFlashId(null), 1600);
+    return () => clearTimeout(id);
+  }, [flashId]);
+
+  const jumpTo = (messageId: string) => {
+    const el = scrollRef.current?.querySelector(`[data-message-id="${messageId}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    setFlashId(null);
+    requestAnimationFrame(() => setFlashId(messageId));
+  };
 
   const confirmDelete = () => {
     if (!pendingDelete) return;
@@ -235,8 +257,11 @@ export const ChatPane = ({
                       prev={startsDay ? undefined : prev}
                       next={endsDay ? undefined : next}
                       conversation={conversation}
+                      flash={flashId === m.id}
                       onEdit={onEditMessage}
                       onDelete={setPendingDelete}
+                      onReply={onReply}
+                      onJumpTo={jumpTo}
                     />
                   </Fragment>
                 );
@@ -271,6 +296,8 @@ export const ChatPane = ({
           focusKey={conversation.id}
           retryKey={sendRetryKey}
           cooldown={sendCooldown}
+          replyingTo={replyingTo}
+          onCancelReply={onCancelReply}
         />
       )}
 

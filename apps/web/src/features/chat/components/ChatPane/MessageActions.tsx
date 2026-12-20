@@ -16,8 +16,6 @@ export const MessageActions = ({ isMe, canCopy, anchor, onClose, onAction }: Pro
     onClose();
   };
 
-  if (!canCopy && !isMe) return null;
-
   return (
     <Popover anchor={anchor} onClose={onClose} className="wh-ma-ctx" role="menu">
       <div className="wh-ma-ctx-list">
@@ -31,7 +29,7 @@ export const MessageActions = ({ isMe, canCopy, anchor, onClose, onAction }: Pro
         )}
         {isMe && (
           <>
-            {canCopy && <div className="wh-ma-sep" />}
+            <div className="wh-ma-sep" />
             <button onClick={() => act("edit")}>
               <Icon name="edit" size={13} /> <span>Edit message</span>
             </button>

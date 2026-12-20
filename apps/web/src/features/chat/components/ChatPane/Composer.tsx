@@ -7,7 +7,9 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Icon, IconButton, cn } from "@chat/ui";
+import type { MessagePreview } from "@chat/domain";
 import { attachmentFileError, formatBytes } from "@/lib/files";
+import { ReplyQuote } from "./ReplyQuote";
 
 interface ComposerProps {
   placeholder: string;
@@ -24,6 +26,8 @@ interface ComposerProps {
   uploadProgress?: number | null;
   retryKey?: number;
   cooldown?: { remain: number; progress: number } | null;
+  replyingTo?: MessagePreview | null;
+  onCancelReply?: () => void;
 }
 
 export const Composer = ({
@@ -41,6 +45,8 @@ export const Composer = ({
   uploadProgress = null,
   retryKey = 0,
   cooldown = null,
+  replyingTo = null,
+  onCancelReply,
 }: ComposerProps) => {
   const controlled = value !== undefined;
   const [internal, setInternal] = useState("");
@@ -68,6 +74,10 @@ export const Composer = ({
     setFile(null);
     setFileError(null);
   }, [focusKey]);
+
+  useEffect(() => {
+    if (replyingTo) ref.current?.focus();
+  }, [replyingTo?.id]);
 
   useEffect(() => {
     if (!file || !file.type.startsWith("image/")) {
@@ -118,6 +128,9 @@ export const Composer = ({
     } else if (e.key === "Escape" && onCancel) {
       e.preventDefault();
       onCancel();
+    } else if (e.key === "Escape" && replyingTo && onCancelReply) {
+      e.preventDefault();
+      onCancelReply();
     }
   };
 
@@ -143,6 +156,13 @@ export const Composer = ({
             <Icon name="clock" size={14} stroke={1.8} />
           </div>
           <div className="wh-rl-ttl">Easy there, you're sending too fast</div>
+        </div>
+      )}
+      {replyingTo && (
+        <div className="wh-composer-reply">
+          <Icon name="reply" size={15} />
+          <ReplyQuote preview={replyingTo} />
+          <IconButton icon="x" label="Cancel reply" size={14} onClick={onCancelReply} />
         </div>
       )}
       {(file || fileError) && (

@@ -19,6 +19,13 @@ export const MessageAttachmentSchema = z.object({
   }),
 });
 
+export const MessagePreviewSchema = z.object({
+  id: z.string().uuid(),
+  content: z.string().nullable(),
+  sender: UserSchema,
+  attachment: MessageAttachmentSchema.nullable(),
+});
+
 export const MessageSchema = z.object({
   id: z.string().uuid(),
   content: z.string().nullable(),
@@ -27,6 +34,8 @@ export const MessageSchema = z.object({
   updatedAt: z.string().datetime({ offset: true }),
   sender: UserSchema,
   attachment: MessageAttachmentSchema.nullable(),
+  parentId: z.string().uuid().nullable(),
+  replyTo: MessagePreviewSchema.nullish(),
 });
 
 export const SendMessageRequestSchema = z.object({
@@ -60,6 +69,7 @@ export const DeleteMessageResponseSchema = z.object({
 });
 
 export type Message = z.infer<typeof MessageSchema>;
+export type MessagePreview = z.infer<typeof MessagePreviewSchema>;
 export type MessageAttachment = z.infer<typeof MessageAttachmentSchema>;
 export type AttachmentType = z.infer<typeof AttachmentTypeSchema>;
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;

@@ -110,10 +110,12 @@ export const conversationEndpoints = (client: ApiClient) => ({
     file: File,
     caption: string,
     onProgress?: (fraction: number) => void,
+    parentId?: string,
   ): Promise<StoreMessageResponse["data"]> => {
     const form = new FormData();
     form.append("attachment", file);
     if (caption) form.append("content", caption);
+    if (parentId) form.append("parent_id", parentId);
     const res = await requestMultipart(
       client,
       `/conversations/${id}/messages`,

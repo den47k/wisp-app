@@ -27,3 +27,7 @@
   from { opacity: 0; transform: translateY(-8px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+@keyframes wh-msg-flash {
+  0%, 35% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--wh-accent-1) 55%, transparent); }
+  100% { box-shadow: 0 0 0 3px transparent; }
+}
