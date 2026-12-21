@@ -49,6 +49,53 @@
   .wh-new-msgs--plain { padding-left: 12px; }
   .wh-new-msgs:hover { background: var(--wh-surface-solid); color: var(--wh-text); }
   .wh-new-msgs > svg { color: var(--wh-text-dim); flex: none; }
+  .wh-chat-search { width: 260px; }
+  .wh-chat-search.is-limited { border-color: color-mix(in oklab, var(--wh-warn) 30%, var(--wh-line)); }
+  .wh-chat-search.is-limited:focus-within {
+    border-color: color-mix(in oklab, var(--wh-warn) 55%, var(--wh-line));
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--wh-warn) 12%, transparent);
+  }
+  .wh-chat-search-results {
+    position: absolute; top: 8px; right: 20px; z-index: 3;
+    width: min(420px, calc(100% - 40px)); max-height: min(420px, 70%);
+    overflow-y: auto; padding: 6px;
+    background: var(--wh-surface-solid);
+    border: 1px solid var(--wh-line); border-radius: 14px;
+    box-shadow: var(--wh-shadow-lg);
+    animation: wh-fade-in .15s ease-out;
+    scrollbar-width: thin; scrollbar-color: var(--wh-line) transparent;
+  }
+  .wh-chat-search-limit {
+    position: absolute; top: 8px; right: 20px; z-index: 3;
+    width: min(420px, calc(100% - 40px)); margin: 0;
+    padding: 10px 14px 12px 10px; overflow: hidden;
+    box-shadow: var(--wh-shadow-lg);
+  }
+  .wh-chat-search-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    width: 100%; padding: 8px 10px;
+    border: 0; border-radius: 8px; background: transparent;
+    color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .wh-chat-search-item:hover, .wh-chat-search-item:focus-visible { background: var(--wh-surface-2); outline: none; }
+  .wh-chat-search-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .wh-chat-search-meta {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    font-size: 11px; color: var(--wh-text-dim); font-variant-numeric: tabular-nums;
+  }
+  .wh-chat-search-who {
+    font-size: 12.5px; font-weight: 600; color: var(--wh-text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .wh-chat-search-text {
+    font-size: 13px; line-height: 1.4; color: var(--wh-text-soft);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; overflow-wrap: anywhere;
+  }
+  .wh-chat-search-text mark {
+    background: color-mix(in oklab, var(--wh-accent-1) 28%, transparent);
+    color: var(--wh-text); border-radius: 3px; padding: 0 1px;
+  }
   .wh-chat-thread { display: flex; flex-direction: column; gap: 2px; }
   .wh-chat-scroll::-webkit-scrollbar { width: 8px; }
   .wh-chat-scroll::-webkit-scrollbar-thumb { background: var(--wh-line); border-radius: 4px; }

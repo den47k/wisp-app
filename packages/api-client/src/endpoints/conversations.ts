@@ -93,6 +93,20 @@ export const conversationEndpoints = (client: ApiClient) => ({
     return { items: res.data, nextCursor, prevCursor: res.meta?.prev_cursor ?? null };
   },
 
+  searchMessages: async (
+    id: string,
+    params: { query: string; cursor?: string },
+  ): Promise<MessagesPage> => {
+    const res = await request(
+      client,
+      `/conversations/${id}/messages/search`,
+      PaginatedMessagesSchema,
+      { method: "GET", params },
+    );
+    const nextCursor = res.meta?.next_cursor ?? extractCursor(res.links) ?? null;
+    return { items: res.data, nextCursor, prevCursor: null };
+  },
+
   sendMessage: async (
     id: string,
     body: SendMessageRequest,

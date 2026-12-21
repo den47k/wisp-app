@@ -5,6 +5,7 @@ import { MessageBubble } from "./MessageBubble";
 import { TypingIndicator } from "./TypingIndicator";
 import { Composer } from "./Composer";
 import { NewMessagesPill } from "./NewMessagesPill";
+import { ChatSearchField, ChatSearchResults } from "./ChatSearch";
 import { ChatPaneSkeleton, OlderMessagesSkeleton } from "./ChatPaneSkeleton";
 import { formatDay, isSameDay } from "../../utils/time";
 import { useAuthStore } from "@/stores/auth";
@@ -118,6 +119,10 @@ export const ChatPane = ({
   const [unseenSince, setUnseenSince] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Message | null>(null);
   const [confirmDeleteConversation, setConfirmDeleteConversation] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const [searchLimited, setSearchLimited] = useState(false);
   const isGroup = conversation.type === "group";
   const title = conversation.title ?? "Conversation";
   const editing = editingId != null;
@@ -134,8 +139,27 @@ export const ChatPane = ({
     setPendingDelete(null);
     setConfirmDeleteConversation(false);
     setUnseenSince(null);
+    setSearchOpen(false);
+    setSearchQuery("");
+    setResultsOpen(false);
     atBottomRef.current = true;
   }, [conversation.id]);
+
+  const openSearch = () => {
+    setSearchOpen(true);
+    setResultsOpen(true);
+  };
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    setResultsOpen(false);
+  };
+
+  const pickSearchResult = (msg: Message) => {
+    setResultsOpen(false);
+    onJumpTo?.(msg.id);
+  };
 
   useEffect(() => {
     if (!flash) return;
@@ -290,7 +314,20 @@ export const ChatPane = ({
           </div>
         </div>
         <div className="wh-chat-hd-right">
-          <IconButton icon="search" label="Search in chat" />
+          {searchOpen ? (
+            <ChatSearchField
+              value={searchQuery}
+              onChange={(v) => {
+                setSearchQuery(v);
+                setResultsOpen(true);
+              }}
+              onFocus={() => setResultsOpen(true)}
+              onClose={closeSearch}
+              limited={searchLimited}
+            />
+          ) : (
+            <IconButton icon="search" label="Search in chat" onClick={openSearch} />
+          )}
           <IconButton
             icon="trash"
             label="Delete conversation"
@@ -304,7 +341,11 @@ export const ChatPane = ({
         <ChatPaneSkeleton />
       ) : (
         <div className="wh-chat-main">
-          <div className="wh-chat-scroll wh-chat-scroll--thread" ref={scrollRef}>
+          <div
+            className="wh-chat-scroll wh-chat-scroll--thread"
+            ref={scrollRef}
+            onPointerDown={() => setResultsOpen(false)}
+          >
             {loadError != null && messages.length === 0 && (
               <LoadError title="Couldn't load messages" error={loadError} onRetry={onRetryLoad} />
             )}
@@ -349,6 +390,14 @@ export const ChatPane = ({
             </div>
           </div>
           {(newCount > 0 || hasNewer) && <NewMessagesPill count={newCount} onClick={jumpToLatest} />}
+          {searchOpen && resultsOpen && (
+            <ChatSearchResults
+              conversationId={conversation.id}
+              query={searchQuery}
+              onPick={pickSearchResult}
+              onLimitedChange={setSearchLimited}
+            />
+          )}
         </div>
       )}
 
